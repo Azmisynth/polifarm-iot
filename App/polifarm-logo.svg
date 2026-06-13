@@ -1,0 +1,38 @@
+<svg viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg" width="512" height="512">
+  <defs>
+    <linearGradient id="pG" x1="85%" y1="5%" x2="15%" y2="95%">
+      <stop offset="0%" stop-color="#3ecad8"/>
+      <stop offset="50%" stop-color="#2a7ca0"/>
+      <stop offset="100%" stop-color="#1c4a70"/>
+    </linearGradient>
+    <linearGradient id="hiG" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5cd8e8"/>
+      <stop offset="100%" stop-color="#2a9cba"/>
+    </linearGradient>
+    <linearGradient id="lfG" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.97)"/>
+      <stop offset="100%" stop-color="rgba(255,255,255,0.68)"/>
+    </linearGradient>
+    <clipPath id="cc"><circle cx="45" cy="45" r="35"/></clipPath>
+  </defs>
+  <!-- Outer teal ring -->
+  <circle cx="45" cy="45" r="44" fill="rgba(255,255,255,0.08)"/>
+  <circle cx="45" cy="45" r="41.5" fill="none" stroke="#2ba7b7" stroke-width="7"/>
+  <g clip-path="url(#cc)">
+    <!-- P vertical stem -->
+    <rect x="13" y="11" width="14" height="67" rx="7" fill="url(#pG)"/>
+    <!-- P bowl with inner hole via evenodd -->
+    <path fill-rule="evenodd" d="
+      M 27,11 L 46,11 Q 71,11 71,31 Q 71,51 46,51 L 27,51 Z
+      M 27,22 L 41,22 Q 60,22 60,31 Q 60,40 41,40 L 27,40 Z
+    " fill="url(#pG)"/>
+    <!-- 3D highlight blob on upper-right of bowl -->
+    <ellipse cx="57" cy="21" rx="11" ry="8.5" fill="url(#hiG)" opacity="0.72"/>
+    <!-- White leaf — sweeps from upper-right diagonally across the bowl -->
+    <path d="M41,15 C54,11 70,19 67,36 C61,28 50,25 45,30 C42,24 41,15 41,15 Z" fill="url(#lfG)"/>
+    <!-- Leaf midrib vein -->
+    <path d="M42,16 Q61,27 63,35" fill="none" stroke="rgba(255,255,255,0.40)" stroke-width="1.6" stroke-linecap="round"/>
+    <!-- Leaf side vein -->
+    <path d="M53,20 Q58,27 56,33" fill="none" stroke="rgba(255,255,255,0.24)" stroke-width="1" stroke-linecap="round"/>
+  </g>
+</svg>

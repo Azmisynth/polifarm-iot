@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PoliFarm — IoT Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Manrope:wght@500;600;700;800&display=swap');
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: #03080c;
+  font-family: 'Manrope', system-ui, sans-serif;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ─── STAGE ─── */
+.stage {
+  position: relative;
+  width: 1280px;
+  height: 720px;
+  background:
+    radial-gradient(ellipse 900px 500px at 50% 45%, rgba(43,167,183,.04) 0%, transparent 70%),
+    radial-gradient(rgba(43,167,183,.028) 1px, transparent 1px),
+    #060d12;
+  background-size: 100% 100%, 26px 26px;
+  transform-origin: top left;
+}
+
+/* ─── LAYER BANDS ─── */
+.layer {
+  position: absolute;
+  top: 0; bottom: 0;
+}
+.layer-sensor  { left: 0;    width: 374px; background: rgba(34,197,94,.018);  border-right: 1px solid rgba(34,197,94,.10); }
+.layer-cloud   { left: 374px; width: 568px; background: rgba(43,167,183,.018); border-right: 1px solid rgba(43,167,183,.10); }
+.layer-app     { left: 942px; right: 0;    background: rgba(129,140,248,.018); }
+
+.layer-tag {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.layer-sensor .layer-tag  { color: rgba(34,197,94,.45); }
+.layer-cloud  .layer-tag  { color: rgba(43,167,183,.45); }
+.layer-app    .layer-tag  { color: rgba(129,140,248,.45); }
+
+/* ─── HEADER ─── */
+.hdr {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 64px;
+  background: rgba(6,13,18,.95);
+  border-bottom: 1px solid rgba(43,167,183,.18);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 36px;
+  z-index: 20;
+  backdrop-filter: blur(8px);
+}
+.hdr-l { display: flex; align-items: center; gap: 14px; }
+.hdr-title { font-size: 18px; font-weight: 800; color: #e0f2f7; line-height: 1; }
+.hdr-title b { color: #2ba7b7; font-weight: 800; }
+.hdr-sub { font-size: 10.5px; color: rgba(77,117,133,.75); margin-top: 3px; }
+.hdr-badge {
+  display: flex; align-items: center; gap: 7px;
+  background: rgba(43,167,183,.07);
+  border: 1px solid rgba(43,167,183,.22);
+  border-radius: 7px;
+  padding: 7px 14px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  color: rgba(43,167,183,.8);
+}
+.live-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 2px rgba(34,197,94,.25);
+  animation: blink 2.2s ease-in-out infinite;
+}
+@keyframes blink { 0%,100% { opacity:1; } 50% { opacity:.3; } }
+
+/* ─── NODE BASE ─── */
+.node {
+  position: absolute;
+  border-radius: 11px;
+  border: 1px solid;
+  overflow: hidden;
+  z-index: 5;
+}
+.node-hdr {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px 10px;
+}
+.node-ico {
+  width: 32px; height: 32px; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.node-tag {
+  font-size: 9px; font-weight: 800;
+  letter-spacing: 1px; text-transform: uppercase;
+}
+.node-name {
+  font-size: 13px; font-weight: 700;
+  color: #dff0f5;
+  margin-top: 1px;
+}
+.node-body { padding: 2px 14px 12px; }
+
+/* spec rows */
+.spec { display: flex; align-items: flex-start; gap: 7px; margin-top: 7px; }
+.spec-dot {
+  width: 4px; height: 4px; border-radius: 50%;
+  margin-top: 5px; flex-shrink: 0;
+}
+.spec-txt { font-size: 10.5px; color: rgba(180,220,232,.65); line-height: 1.35; }
+code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 9.5px;
+  background: rgba(43,167,183,.1);
+  padding: 1px 4px; border-radius: 3px;
+  color: #5ec8d8;
+}
+
+/* inset boxes */
+.inset {
+  margin-top: 9px; border-radius: 6px; padding: 7px 9px;
+}
+.inset-title {
+  font-size: 8px; font-weight: 800;
+  letter-spacing: .8px; text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.mono { font-family: 'JetBrains Mono', monospace; }
+
+/* ─── ESP32-A  green ─── */
+#node-a {
+  left: 52px; top: 192px; width: 216px;
+  background: #06130c; border-color: #183325;
+}
+#node-a .node-hdr { background: #081810; }
+#node-a .node-ico { background: #14532d; }
+#node-a .node-tag { color: #22c55e; }
+#node-a .spec-dot { background: #22c55e; }
+#node-a .inset { background: rgba(34,197,94,.06); border: 1px solid #1a3d20; }
+#node-a .inset-title { color: #22c55e; }
+.payload-mono { font-size: 9px; color: #4fa36b; line-height: 1.75; }
+
+/* ─── MQTT Broker  teal ─── */
+#node-broker {
+  left: 514px; top: 228px; width: 254px;
+  background: #050e15; border-color: #0d3547;
+}
+#node-broker .node-hdr { background: #071420; }
+#node-broker .node-ico { background: #0d3347; }
+#node-broker .node-tag { color: #2ba7b7; }
+#node-broker .spec-dot { background: #2ba7b7; }
+
+.topic-chip {
+  margin-top: 7px; border-radius: 5px;
+  padding: 6px 9px; border-left: 2px solid;
+}
+.topic-g { background: rgba(34,197,94,.05); border-color: #22c55e; border: 1px solid #1a3820; border-left: 2.5px solid #22c55e; }
+.topic-a { background: rgba(245,158,11,.05); border: 1px solid #3c280a; border-left: 2.5px solid #f59e0b; }
+.topic-dir { font-size: 8px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; margin-bottom: 3px; }
+.topic-dir-g { color: rgba(34,197,94,.7); }
+.topic-dir-a { color: rgba(245,158,11,.7); }
+.topic-path { font-family: 'JetBrains Mono', monospace; font-size: 8.5px; color: rgba(160,210,225,.45); word-break: break-all; }
+
+/* ─── Web App  indigo ─── */
+#node-web {
+  left: 1008px; top: 94px; width: 222px;
+  background: #06081a; border-color: #161c4a;
+}
+#node-web .node-hdr { background: #080c22; }
+#node-web .node-ico { background: #1e3a8a; }
+#node-web .node-tag { color: #818cf8; }
+#node-web .spec-dot { background: #818cf8; }
+#node-web .inset { background: rgba(129,140,248,.06); border: 1px solid #161c4a; }
+#node-web .inset-title { color: #818cf8; }
+.formula { font-size: 9px; color: #5562c2; line-height: 1.85; }
+.formula span { color: #818cf8; font-weight: 700; }
+
+/* ─── ESP32-B  amber ─── */
+#node-b {
+  left: 1008px; top: 418px; width: 222px;
+  background: #120d04; border-color: #3e2305;
+}
+#node-b .node-hdr { background: #170f05; }
+#node-b .node-ico { background: #451a03; }
+#node-b .node-tag { color: #f59e0b; }
+#node-b .spec-dot { background: #f59e0b; }
+
+/* OLED sim */
+.oled {
+  margin-top: 9px;
+  background: #000;
+  border: 1.5px solid #1e1e1e;
+  border-radius: 4px;
+  padding: 8px 11px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 8.5px;
+  color: rgba(255,253,230,.8);
+  line-height: 2;
+  text-align: center;
+  letter-spacing: .4px;
+}
+.oled-cursor { animation: cur .9s step-start infinite; }
+@keyframes cur { 0%,100% { opacity:1; } 50% { opacity:0; } }
+
+/* ─── FARMER CALLOUT ─── */
+.farmer-callout {
+  position: absolute;
+  left: 1008px; top: 328px; width: 222px;
+  z-index: 6;
+}
+.farmer-inner {
+  display: flex; align-items: center; gap: 9px;
+  background: rgba(129,140,248,.07);
+  border: 1px dashed rgba(129,140,248,.25);
+  border-radius: 7px;
+  padding: 7px 11px;
+}
+.step3-badge {
+  width: 22px; height: 22px; border-radius: 50%;
+  background: rgba(129,140,248,.12);
+  border: 1.5px solid rgba(129,140,248,.4);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px; font-weight: 800; color: #818cf8;
+  flex-shrink: 0;
+}
+.farmer-label { font-size: 9.5px; color: rgba(180,220,232,.55); line-height: 1.35; }
+.farmer-label b { color: rgba(129,140,248,.75); display: block; font-size: 8px; font-weight: 800; letter-spacing: .5px; text-transform: uppercase; margin-bottom: 1px; }
+
+/* ─── ARROWS SVG ─── */
+.arrows-svg {
+  position: absolute;
+  top: 0; left: 0;
+  width: 1280px; height: 720px;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* Flow animations */
+@keyframes dash-fwd { from { stroke-dashoffset: 14; } to { stroke-dashoffset: 0; } }
+@keyframes dash-rev { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 14; } }
+
+.track { fill: none; stroke-width: 1.5; }
+.track-g { stroke: rgba(34,197,94,.12); }
+.track-a { stroke: rgba(245,158,11,.12); }
+
+.flow { fill: none; stroke-width: 2; stroke-dasharray: 8 6; }
+.flow-g { stroke: #22c55e; filter: drop-shadow(0 0 5px rgba(34,197,94,.45)); animation: dash-fwd .55s linear infinite; }
+.flow-a { stroke: #f59e0b; filter: drop-shadow(0 0 5px rgba(245,158,11,.45)); animation: dash-fwd .55s linear infinite; }
+
+/* Labels on arrows */
+.albl { font-family: 'JetBrains Mono', monospace; font-size: 9px; }
+.albl-g { fill: rgba(34,197,94,.6); }
+.albl-a { fill: rgba(245,158,11,.6); }
+.albl-teal { fill: rgba(43,167,183,.55); }
+
+/* Step circles */
+.step-c { }
+.step-t { font-family: 'Manrope', sans-serif; font-size: 9px; font-weight: 800; }
+.step-t-g { fill: #22c55e; }
+.step-t-a { fill: #f59e0b; }
+
+/* ─── LEGEND ─── */
+.legend {
+  position: absolute;
+  bottom: 20px; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 30px; align-items: center;
+  z-index: 10;
+}
+.leg-item { display: flex; align-items: center; gap: 8px; }
+.leg-line { width: 22px; height: 2.5px; border-radius: 2px; }
+.leg-g { background: #22c55e; box-shadow: 0 0 6px rgba(34,197,94,.5); }
+.leg-a { background: #f59e0b; box-shadow: 0 0 6px rgba(245,158,11,.5); }
+.leg-txt { font-size: 10px; color: rgba(77,117,133,.75); }
+.leg-code { font-family: 'JetBrains Mono', monospace; font-size: 9px; background: rgba(43,167,183,.1); padding: 1px 5px; border-radius: 3px; color: rgba(43,167,183,.7); }
+
+/* ─── FLOW SUMMARY ─── */
+.flow-summary {
+  position: absolute;
+  bottom: 20px; right: 36px;
+  text-align: right;
+  z-index: 10;
+}
+.fs-title { font-size: 8px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: rgba(43,167,183,.5); margin-bottom: 3px; }
+.fs-text { font-size: 9.5px; color: rgba(77,117,133,.65); line-height: 1.75; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+
+  <!-- ── LAYER BACKGROUNDS ── -->
+  <div class="layer layer-sensor"><div class="layer-tag">Sensor Layer</div></div>
+  <div class="layer layer-cloud"><div class="layer-tag">Transport Layer · MQTT</div></div>
+  <div class="layer layer-app"><div class="layer-tag">Application Layer</div></div>
+
+  <!-- ── HEADER ── -->
+  <div class="hdr">
+    <div class="hdr-l">
+      <!-- PoliFarm P logo (minimal inline SVG) -->
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <rect width="36" height="36" rx="8" fill="#0d2a38"/>
+        <circle cx="18" cy="18" r="16" fill="none" stroke="#2ba7b7" stroke-width="2.5"/>
+        <rect x="9" y="7" width="5.5" height="22" rx="2.75" fill="#2ba7b7"/>
+        <path fill-rule="evenodd" d="M14.5 7 L21 7 Q29 7 29 14.5 Q29 22 21 22 L14.5 22 Z M14.5 11 L20 11 Q24.5 11 24.5 14.5 Q24.5 18 20 18 L14.5 18 Z" fill="#2ba7b7"/>
+      </svg>
+      <div>
+        <div class="hdr-title"><b>Poli</b>Farm — IoT Architecture</div>
+        <div class="hdr-sub">II2260 Internet of Things · Institut Teknologi Bandung</div>
+      </div>
+    </div>
+    <div class="hdr-badge">
+      <div class="live-dot"></div>
+      broker.emqx.io &nbsp;·&nbsp; MQTT v3.1.1 &nbsp;·&nbsp; WebSocket
+    </div>
+  </div>
+
+  <!-- ── SVG ARROWS (drawn before nodes so nodes sit on top) ── -->
+  <svg class="arrows-svg" viewBox="0 0 1280 720">
+    <defs>
+      <marker id="mg"  markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+        <path d="M0,.5 L0,6.5 L7,3.5 Z" fill="#22c55e"/>
+      </marker>
+      <marker id="ma"  markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+        <path d="M0,.5 L0,6.5 L7,3.5 Z" fill="#f59e0b"/>
+      </marker>
+      <marker id="mgt" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+        <path d="M0,.5 L0,6.5 L7,3.5 Z" fill="rgba(34,197,94,.15)"/>
+      </marker>
+      <marker id="mat" markerWidth="7" markerHeight="7" refX="5.5" refY="3.5" orient="auto">
+        <path d="M0,.5 L0,6.5 L7,3.5 Z" fill="rgba(245,158,11,.15)"/>
+      </marker>
+    </defs>
+
+    <!--
+      NODE EDGES (approximate):
+        ESP32-A  : left=52   right=268   top=192  height≈245  center_y≈315
+        Broker   : left=514  right=768   top=228  height≈238  center_y≈347
+        Web App  : left=1008 right=1230  top=94   height≈232  center_y≈210
+        ESP32-B  : left=1008 right=1230  top=418  height≈228  center_y≈532
+    -->
+
+    <!-- ── TRACK LINES (dim background traces) ── -->
+    <!-- 1. ESP32-A → Broker -->
+    <path class="track track-g" d="M 268 308 C 380 308 400 318 514 318" marker-end="url(#mgt)"/>
+    <!-- 2. Broker → Web App -->
+    <path class="track track-g" d="M 768 290 C 870 280 940 185 1008 182" marker-end="url(#mgt)"/>
+    <!-- 3. Web App → Broker -->
+    <path class="track track-a" d="M 1008 228 C 940 248 870 348 768 348" marker-end="url(#mat)"/>
+    <!-- 4a. Broker → ESP32-B (topic1) -->
+    <path class="track track-g" d="M 768 374 C 870 400 940 470 1008 478" marker-end="url(#mgt)"/>
+    <!-- 4b. Broker → ESP32-B (topic2) -->
+    <path class="track track-a" d="M 768 394 C 870 430 940 510 1008 518" marker-end="url(#mat)"/>
+
+    <!-- ── ANIMATED FLOW LINES ── -->
+    <path class="flow flow-g" d="M 268 308 C 380 308 400 318 514 318" marker-end="url(#mg)"/>
+    <path class="flow flow-g" d="M 768 290 C 870 280 940 185 1008 182" marker-end="url(#mg)"/>
+    <path class="flow flow-a" d="M 1008 228 C 940 248 870 348 768 348" marker-end="url(#ma)"/>
+    <path class="flow flow-g" d="M 768 374 C 870 400 940 470 1008 478" marker-end="url(#mg)"/>
+    <path class="flow flow-a" d="M 768 394 C 870 430 940 510 1008 518" marker-end="url(#ma)"/>
+
+    <!-- ── ARROW LABELS ── -->
+    <!-- 1. ESP32-A → Broker -->
+    <text x="390" y="300" class="albl albl-g" text-anchor="middle">moisture data · 10s</text>
+
+    <!-- 2. Broker → Web App -->
+    <text x="886" y="208" class="albl albl-g" text-anchor="middle">topic1 ↓</text>
+
+    <!-- 3. Web App → Broker -->
+    <text x="886" y="310" class="albl albl-a" text-anchor="middle">topic2 ↑</text>
+
+    <!-- 4a/4b Broker → ESP32-B -->
+    <text x="880" y="445" class="albl albl-g">topic1 ↓</text>
+    <text x="880" y="502" class="albl albl-a">topic2 ↓</text>
+
+    <!-- ── STEP NUMBER CIRCLES ── -->
+    <!-- Step 1 (midpoint of arrow 1, ~x=391, y=312) -->
+    <circle cx="391" cy="316" r="10" fill="#06130c" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="391" y="320" class="step-t step-t-g" text-anchor="middle">1</text>
+
+    <!-- Step 2 (midpoint of Broker→WebApp, ~x=886, y=232) -->
+    <circle cx="886" cy="232" r="10" fill="#060d12" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="886" y="236" class="step-t step-t-g" text-anchor="middle">2</text>
+
+    <!-- Step 4 (midpoint of WebApp→Broker, ~x=886, y=288) -->
+    <circle cx="886" cy="286" r="10" fill="#060d12" stroke="#f59e0b" stroke-width="1.5"/>
+    <text x="886" y="290" class="step-t step-t-a" text-anchor="middle">4</text>
+
+    <!-- Step 5 (midpoint of Broker→ESP32-B block, between the two arrows) -->
+    <circle cx="880" cy="476" r="10" fill="#060d12" stroke="#22c55e" stroke-width="1.5"/>
+    <text x="880" y="480" class="step-t step-t-g" text-anchor="middle">5</text>
+
+    <!-- ── VERTICAL SEPARATOR CONNECTORS at right side ── -->
+    <!-- Thin connector hinting Web App and ESP32-B both subscribe/receive from broker -->
+    <line x1="1119" y1="326" x2="1119" y2="418" stroke="rgba(43,167,183,.12)" stroke-width="1" stroke-dasharray="3 4"/>
+  </svg>
+
+  <!-- ── NODE: ESP32-A ── -->
+  <div class="node" id="node-a">
+    <div class="node-hdr">
+      <div class="node-ico">
+        <!-- chip icon -->
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <rect x="4" y="4" width="10" height="10" rx="2" stroke="#4ade80" stroke-width="1.5"/>
+          <circle cx="9" cy="9" r="2" fill="#4ade80"/>
+          <line x1="9" y1="0" x2="9" y2="4"   stroke="#4ade80" stroke-width="1.5"/>
+          <line x1="9" y1="14" x2="9" y2="18"  stroke="#4ade80" stroke-width="1.5"/>
+          <line x1="0" y1="9" x2="4" y2="9"    stroke="#4ade80" stroke-width="1.5"/>
+          <line x1="14" y1="9" x2="18" y2="9"  stroke="#4ade80" stroke-width="1.5"/>
+          <line x1="6" y1="0" x2="6" y2="4"    stroke="#4ade80" stroke-width="1" opacity=".4"/>
+          <line x1="12" y1="0" x2="12" y2="4"  stroke="#4ade80" stroke-width="1" opacity=".4"/>
+        </svg>
+      </div>
+      <div>
+        <div class="node-tag">ESP32-A</div>
+        <div class="node-name">Moisture Node</div>
+      </div>
+    </div>
+    <div class="node-body">
+      <div class="spec">
+        <div class="spec-dot"></div>
+        <div class="spec-txt">Capacitive soil sensor · <code>GPIO 34</code></div>
+      </div>
+      <div class="spec">
+        <div class="spec-dot"></div>
+        <div class="spec-txt">Dry alert digital out · <code>GPIO 23</code></div>
+      </div>
+      <div class="spec">
+        <div class="spec-dot"></div>
+        <div class="spec-txt">2-point ADC calibration · <code>10s</code> interval</div>
+      </div>
+      <div class="inset">
+        <div class="inset-title">JSON Payload</div>
+        <div class="payload-mono mono">
+          { device_id: "node-1",<br>
+          &nbsp; moisture_pct: 62.4,<br>
+          &nbsp; dry_alert: false,<br>
+          &nbsp; timestamp: 1718... }
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── NODE: MQTT BROKER ── -->
+  <div class="node" id="node-broker">
+    <div class="node-hdr">
+      <div class="node-ico">
+        <!-- cloud-server icon -->
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <rect x="1" y="5" width="16" height="8" rx="2" stroke="#38bdf8" stroke-width="1.5"/>
+          <circle cx="14" cy="9" r="1.5" fill="#38bdf8"/>
+          <line x1="3.5" y1="9" x2="10" y2="9" stroke="#38bdf8" stroke-width="1" opacity=".5"/>
+          <line x1="9" y1="1.5" x2="9" y2="5"   stroke="#38bdf8" stroke-width="1.5" opacity=".4"/>
+          <line x1="9" y1="13" x2="9" y2="16.5" stroke="#38bdf8" stroke-width="1.5" opacity=".4"/>
+          <line x1="6" y1="1.5" x2="6" y2="5"   stroke="#38bdf8" stroke-width="1" opacity=".25"/>
+          <line x1="12" y1="1.5" x2="12" y2="5" stroke="#38bdf8" stroke-width="1" opacity=".25"/>
+        </svg>
+      </div>
+      <div>
+        <div class="node-tag">MQTT Broker</div>
+        <div class="node-name">broker.emqx.io</div>
+      </div>
+    </div>
+    <div class="node-body">
+      <div class="spec">
+        <div class="spec-dot"></div>
+        <div class="spec-txt">EMQX public cloud · TCP &amp; WebSocket</div>
+      </div>
+      <div class="spec">
+        <div class="spec-dot"></div>
+        <div class="spec-txt">Pub/Sub routing · stateless transport</div>
+      </div>
+      <div class="topic-chip topic-g">
+        <div class="topic-dir topic-dir-g">↑ A publishes &nbsp;·&nbsp; ↓ Web + B subscribe</div>
+        <div class="topic-path">polyfarm/moisture-node-1/sensors</div>
+      </div>
+      <div class="topic-chip topic-a">
+        <div class="topic-dir topic-dir-a">↑ Web App publishes &nbsp;·&nbsp; ↓ B subscribes</div>
+        <div class="topic-path">polyfarm/app/settings</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── NODE: WEB APP ── -->
+  <div class="node" id="node-web">
+    <div class="node-hdr">
+      <div class="node-ico">
+        <!-- browser icon -->
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <rect x="1" y="3" width="16" height="12" rx="2" stroke="#818cf8" stroke-width="1.5"/>
+          <line x1="1" y1="6.5" x2="17" y2="6.5" stroke="#818cf8" stroke-width="1" opacity=".5"/>
+          <circle cx="3.5" cy="4.9" r=".9" fill="#818cf8" opacity=".5"/>
+          <circle cx="6"   cy="4.9" r=".9" fill="#818cf8" opacity=".5"/>
+          <line x1="4" y1="10" x2="14" y2="10" stroke="#818cf8" stroke-width="1" opacity=".35"/>
+          <line x1="4" y1="12.5" x2="10" y2="12.5" stroke="#818cf8" stroke-width="1" opacity=".35"/>
+        </svg>
+      </div>
+      <div>
+        <div class="node-tag">Web App</div>
+        <div class="node-name">Dashboard SPA</div>
+      </div>
+    </div>
+    <div class="node-body">
+      <div class="spec">
+        <div class="spec-dot"></div>
+        <div class="spec-txt">HTML · CSS · Vanilla JS · no framework</div>
+      </div>
+      <div class="spec">
+        <div class="spec-dot"></div>
+        <div class="spec-txt">MQTT.js via WebSocket</div>
+      </div>
+      <div class="spec">
+        <div class="spec-dot"></div>
+        <div class="spec-txt">Farmer selects crops, pH, companion plants</div>
+      </div>
+      <div class="inset">
+        <div class="inset-title">Soil Fitness Score</div>
+        <div class="formula mono">
+          moistureScore()<br>
+          &times; phScore()<br>
+          &times; 100 → <span>0 – 100</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FARMER CALLOUT (Step 3, between web + esp32-b) ── -->
+  <div class="farmer-callout">
+    <div class="farmer-inner">
+      <div class="step3-badge">3</div>
+      <div class="farmer-label">
+        <b>Farmer Interaction</b>
+        Configures crops &amp; publishes settings via Web App
+      </div>
+    </div>
+  </div>
+
+  <!-- ── NODE: ESP32-B ── -->
+  <div class="node" id="node-b">
+    <div class="node-hdr">
+      <div class="node-ico">
+        <!-- display icon -->
+        <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+          <rect x="1" y="3" width="16" height="11" rx="1.5" stroke="#fbbf24" stroke-width="1.5"/>
+          <rect x="3" y="5" width="12" height="7" rx=".5" fill="rgba(251,191,36,.12)"/>
+          <line x1="4" y1="7.5"  x2="14" y2="7.5"  stroke="#fbbf24" stroke-width=".8" opacity=".4"/>
+          <line x1="4" y1="9.5"  x2="11" y2="9.5"  stroke="#fbbf24" stroke-width=".8" opacity=".4"/>
+          <line x1="4" y1="11.5" x2="8"  y2="11.5" stroke="#fbbf24" stroke-width=".8" opacity=".3"/>
+          <line x1="7" y1="14"   x2="11" y2="14"   stroke="#fbbf24" stroke-width="1.5" opacity=".4"/>
+          <line x1="9" y1="14"   x2="9"  y2="17"   stroke="#fbbf24" stroke-width="1.5" opacity=".3"/>
+        </svg>
+      </div>
+      <div>
+        <div class="node-tag">ESP32-B</div>
+        <div class="node-name">OLED Display Node</div>
+      </div>
+    </div>
+    <div class="node-body">
+      <div class="spec">
+        <div class="spec-dot"></div>
+        <div class="spec-txt">128×64 OLED · SPI · Adafruit SSD1306</div>
+      </div>
+      <div class="spec">
+        <div class="spec-dot"></div>
+        <div class="spec-txt">Button <code>GPIO 33</code> · interrupt handler</div>
+      </div>
+      <div class="spec">
+        <div class="spec-dot"></div>
+        <div class="spec-txt">3 screens · 60s no-signal timeout</div>
+      </div>
+      <div class="oled">
+        MOISTURE: 62%<br>
+        STATUS: OK<br>
+        LAST: 8s ago&nbsp;<span class="oled-cursor">█</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── LEGEND ── -->
+  <div class="legend">
+    <div class="leg-item">
+      <div class="leg-line leg-g"></div>
+      <span class="leg-txt">Sensor data &nbsp;<span class="leg-code">topic1</span>&nbsp; polyfarm/moisture-node-1/sensors</span>
+    </div>
+    <div class="leg-item">
+      <div class="leg-line leg-a"></div>
+      <span class="leg-txt">App settings &nbsp;<span class="leg-code">topic2</span>&nbsp; polyfarm/app/settings</span>
+    </div>
+  </div>
+
+  <!-- ── FLOW SUMMARY ── -->
+  <div class="flow-summary">
+    <div class="fs-title">Data Flow</div>
+    <div class="fs-text">
+      ① Sensor → ② Broker → ② Web App → ③ Farmer configures<br>
+      ④ Web App → Broker → ⑤ OLED &nbsp;·&nbsp; <b style="color:rgba(43,167,183,.6)">Bidirectional · Real-time</b>
+    </div>
+  </div>
+
+</div><!-- /stage -->
+
+<script>
+  function scaleStage() {
+    const stage = document.getElementById('stage');
+    const sw = 1280, sh = 720;
+    const r = Math.min(window.innerWidth / sw, window.innerHeight / sh);
+    stage.style.transform = `scale(${r})`;
+    stage.style.transformOrigin = 'top left';
+    // center horizontally
+    const ml = (window.innerWidth  - sw * r) / 2;
+    const mt = (window.innerHeight - sh * r) / 2;
+    stage.style.marginLeft = ml + 'px';
+    stage.style.marginTop  = mt + 'px';
+  }
+  scaleStage();
+  window.addEventListener('resize', scaleStage);
+</script>
+</body>
+</html>

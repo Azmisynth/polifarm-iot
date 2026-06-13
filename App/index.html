@@ -1,0 +1,3122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PoliFarm</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --paper: #ffffff;
+      --wash: #f0f9fb;
+      --mist: #e4f5f8;
+      --mint: #d0eef3;
+      --line: #bfe0e6;
+      --ink: #0f2228;
+      --muted: #4d7585;
+      --leaf: #2ba7b7;
+      --leaf-2: #1d8799;
+      --leaf-3: #156a78;
+      --yellow: #fff7d7;
+      --yellow-line: #ead680;
+      --orange: #fff0df;
+      --orange-line: #e5aa70;
+      --red: #fff0f0;
+      --red-line: #e3a0a0;
+      --shadow: 0 18px 48px rgba(27, 135, 153, .14);
+      --radius: 8px;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      background:
+        linear-gradient(90deg, rgba(43, 167, 183, .045) 1px, transparent 1px),
+        linear-gradient(rgba(43, 167, 183, .045) 1px, transparent 1px),
+        #edf8fb;
+      background-size: 28px 28px;
+      color: var(--ink);
+      font-family: Avenir Next, Manrope, ui-rounded, system-ui, sans-serif;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .phone {
+      width: min(100%, 430px);
+      min-height: 100vh;
+      background: var(--wash);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    @media (min-width: 760px) {
+      body { padding: 22px; align-items: flex-start; }
+      .phone { min-height: calc(100vh - 44px); border: 1px solid var(--line); border-radius: 28px; overflow: hidden; }
+    }
+    .statusbar {
+      height: 38px;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--paper);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      flex: 0 0 auto;
+    }
+    .mqtt-dot { width: 7px; height: 7px; border-radius: 99px; background: #e7b949; display: inline-block; margin-right: 5px; }
+    .mqtt-dot.ok { background: #18a66f; }
+    .mqtt-dot.err { background: #d84949; }
+    .scr { flex: 1; overflow: auto; }
+    .scr::-webkit-scrollbar { width: 4px; }
+    .scr::-webkit-scrollbar-thumb { background: #b9d8c5; border-radius: 999px; }
+    .top {
+      background: var(--paper);
+      padding: 18px 20px 16px;
+      border-bottom: 1px solid var(--line);
+    }
+    .step { color: var(--leaf); font-size: 12px; font-weight: 800; margin-bottom: 5px; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: 30px; line-height: .98; letter-spacing: -.8px; }
+    h2 { font-size: 23px; line-height: 1.05; letter-spacing: -.5px; }
+    h3 { font-size: 19px; letter-spacing: -.35px; }
+    .sub { color: var(--muted); margin-top: 7px; font-size: 14px; line-height: 1.45; }
+    .section { padding: 16px 20px 24px; }
+    .stack { display: grid; gap: 12px; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .panel {
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .soft { background: var(--mist); }
+    .field { display: grid; gap: 7px; }
+    .field label { color: var(--leaf-2); font-size: 12px; font-weight: 800; }
+    .input {
+      width: 100%;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      border-radius: var(--radius);
+      padding: 13px 12px;
+      outline: none;
+      color: var(--ink);
+      font-size: 15px;
+    }
+    .input:focus { border-color: var(--leaf); box-shadow: 0 0 0 3px rgba(43, 167, 183, .15); }
+    .btn {
+      width: 100%;
+      border: 1px solid var(--leaf-2);
+      background: var(--leaf-2);
+      color: #effbf4;
+      border-radius: var(--radius);
+      min-height: 48px;
+      padding: 12px 14px;
+      font-size: 15px;
+      font-weight: 850;
+    }
+    .btn.secondary { background: var(--mist); color: var(--leaf-2); border-color: var(--line); }
+    .btn.ghost { background: var(--paper); color: var(--leaf-2); border-color: var(--line); }
+    .btn:disabled { background: #edf1ee; color: #9aa89f; border-color: #edf1ee; cursor: default; }
+    .crop-card {
+      min-height: 116px;
+      text-align: left;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      border-radius: var(--radius);
+      padding: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+    .crop-card.selected {
+      background: #dff5e8;
+      border: 2px solid var(--leaf);
+      padding: 13px;
+    }
+    .crop-visual {
+      position: absolute;
+      right: -8px;
+      top: -16px;
+      font-size: 76px;
+      opacity: .16;
+      transform: rotate(-8deg);
+      line-height: 1;
+    }
+    .crop-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: var(--radius);
+      display: grid;
+      place-items: center;
+      background: #edf8f1;
+      font-size: 25px;
+      margin-bottom: 14px;
+      position: relative;
+      z-index: 1;
+    }
+    .crop-card h3 { position: relative; z-index: 1; font-size: 22px; }
+    .crop-card p { position: relative; z-index: 1; margin-top: 4px; color: var(--muted); font-weight: 650; }
+    .sci { font-size: 11px; color: #829288; margin-top: 7px; line-height: 1.25; }
+    .num-control {
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr) 42px;
+      gap: 8px;
+      align-items: center;
+    }
+    .stepper {
+      border: 1px solid var(--line);
+      background: var(--mist);
+      color: var(--leaf-2);
+      border-radius: var(--radius);
+      height: 42px;
+      font-size: 22px;
+      font-weight: 800;
+    }
+    .bed-tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; }
+    .bed-tab {
+      min-width: 58px;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 9px 12px;
+      background: var(--paper);
+      color: var(--muted);
+      font-weight: 800;
+    }
+    .bed-tab.active { background: var(--leaf-2); color: white; border-color: var(--leaf-2); }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border-radius: 999px;
+      padding: 5px 9px;
+      background: var(--mist);
+      color: var(--leaf-2);
+      font-size: 12px;
+      font-weight: 800;
+    }
+    .plain-list {
+      display: grid;
+      gap: 8px;
+    }
+    .plain-item {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 10px;
+      align-items: start;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      padding: 11px;
+    }
+    .plain-item i {
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      background: var(--mist);
+      color: var(--leaf-2);
+      font-style: normal;
+      font-weight: 950;
+    }
+    .plain-item strong {
+      display: block;
+      color: var(--ink);
+      font-size: 14px;
+    }
+    .plain-item span {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.35;
+      font-weight: 650;
+    }
+    .decision-card {
+      border: 1px solid var(--line);
+      border-left: 6px solid var(--leaf);
+      border-radius: var(--radius);
+      background: var(--paper);
+      padding: 13px;
+    }
+    .decision-card h3 { color: var(--leaf-2); }
+    .decision-card p {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 13px;
+      line-height: 1.4;
+      font-weight: 680;
+    }
+    .band-white { background: var(--paper); border-color: var(--line); color: var(--leaf-2); }
+    .ph-good { background: #dff4f7; border-color: #7eccd8; color: var(--leaf-2); }
+    .band-yellow { background: var(--yellow); border-color: var(--yellow-line); color: #76580a; }
+    .band-orange { background: var(--orange); border-color: var(--orange-line); color: #85460f; }
+    .band-red { background: var(--red); border-color: var(--red-line); color: #8b2525; }
+    .scan-ring {
+      width: 124px;
+      height: 124px;
+      border-radius: 999px;
+      margin: 12px auto 18px;
+      display: grid;
+      place-items: center;
+      background:
+        radial-gradient(circle at center, var(--mint) 0 34%, transparent 35%),
+        conic-gradient(var(--leaf) var(--scan), #c5dde2 0);
+    }
+    .scan-ring span {
+      width: 76px;
+      height: 76px;
+      border-radius: 999px;
+      display: grid;
+      place-items: center;
+      background: var(--paper);
+      color: var(--leaf-2);
+      font-size: 30px;
+    }
+    .scan-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      transition: border-color .2s ease, background .2s ease;
+    }
+    .scan-card.detected {
+      border-color: rgba(43, 167, 183, .34);
+      background: #f7fffa;
+    }
+    .scan-ph {
+      margin-top: 6px;
+      color: var(--leaf-2);
+      font-size: 13px;
+      font-weight: 900;
+    }
+    .scan-ph.waiting { color: var(--muted); }
+    .progress {
+      height: 7px;
+      border-radius: 999px;
+      background: #e4eee8;
+      overflow: hidden;
+    }
+    .progress span { display: block; height: 100%; background: var(--leaf); width: var(--w); border-radius: inherit; transition: width .25s ease; }
+    .ph-result-card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      padding: 14px;
+      display: grid;
+      gap: 10px;
+    }
+    .ph-result-card.band-orange,
+    .ph-result-card.band-red,
+    .ph-result-card.band-yellow { border-width: 2px; }
+    .ph-result-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .ph-number {
+      display: block;
+      margin-top: 5px;
+      font-size: 44px;
+      line-height: .9;
+      letter-spacing: -1.2px;
+      color: var(--leaf-2);
+      font-weight: 950;
+    }
+    .ph-reco {
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.72);
+      border: 1px solid rgba(43, 167, 183, .12);
+      padding: 10px;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 850;
+      line-height: 1.35;
+    }
+    .comp-card {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--paper);
+      padding: 14px;
+      position: relative;
+      overflow: hidden;
+    }
+    .comp-card.selected { border: 2px solid var(--leaf); padding: 13px; }
+    .comp-head { display: grid; grid-template-columns: 58px 1fr auto; gap: 12px; align-items: center; }
+    .comp-icon {
+      width: 58px;
+      height: 58px;
+      border-radius: var(--radius);
+      display: grid;
+      place-items: center;
+      background: var(--mist);
+      font-size: 30px;
+    }
+    .match { color: var(--leaf-2); font-size: 25px; font-weight: 900; letter-spacing: -.7px; }
+    .detail { color: var(--muted); font-size: 13px; line-height: 1.45; margin-top: 10px; }
+    .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .tiny-box {
+      border: 1px solid var(--line);
+      background: var(--wash);
+      border-radius: var(--radius);
+      padding: 9px;
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+    .tiny-box b { color: var(--ink); display: block; margin-bottom: 2px; }
+    .tiny-box.pro { background: #edf8fb; border-color: #aad8e2; }
+    .tiny-box.con { background: #fff8ed; border-color: #efd7af; }
+    .layout-wrap {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(#f8feff, #e8f6fa);
+      padding: 12px;
+      overflow: auto;
+    }
+    .bed-summary {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(135deg, #ffffff, #ecf7fa);
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+    .bed-summary-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .bed-summary-head h3 {
+      font-size: 24px;
+      color: var(--leaf-2);
+    }
+    .bed-summary-head p {
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 760;
+    }
+    .bed-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .bed-stat {
+      border: 1px solid rgba(43, 167, 183, .12);
+      border-radius: var(--radius);
+      background: rgba(255,255,255,.78);
+      padding: 9px;
+    }
+    .bed-stat b {
+      display: block;
+      color: var(--leaf-2);
+      font-size: 17px;
+      line-height: 1;
+    }
+    .bed-stat span {
+      display: block;
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 850;
+    }
+    .field-map {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(#ffffff, #eaf5f8);
+      padding: 12px;
+      display: grid;
+      gap: 10px;
+    }
+    .bed-map-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+    }
+    .bed-map-tile {
+      border: 1px solid var(--line);
+      background: #fbfffc;
+      border-radius: var(--radius);
+      padding: 10px;
+      text-align: left;
+      color: var(--ink);
+    }
+    .bed-map-tile.active { border: 2px solid var(--leaf); padding: 9px; background: #f2fbf5; }
+    .bed-map-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 8px;
+    }
+    .bed-mini-map {
+      position: relative;
+      height: 104px;
+      border: 2px solid var(--leaf-2);
+      border-radius: var(--radius);
+      background:
+        linear-gradient(90deg, rgba(43,167,183,.08) 1px, transparent 1px),
+        linear-gradient(rgba(43,167,183,.08) 1px, transparent 1px),
+        #f4fbfc;
+      background-size: 24px 24px;
+      overflow: hidden;
+    }
+    .bed-mini-dot {
+      position: absolute;
+      transform: translate(-50%, -50%) scale(.72);
+      display: grid;
+      place-items: center;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 36, 28, .38);
+      display: grid;
+      place-items: end center;
+      z-index: 20;
+      padding: 16px;
+    }
+    .bed-modal {
+      width: min(100%, 420px);
+      max-height: min(84vh, 720px);
+      overflow: auto;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 16px 16px var(--radius) var(--radius);
+      padding: 16px;
+      box-shadow: var(--shadow);
+    }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--mist);
+      color: var(--leaf-2);
+      font-size: 20px;
+      font-weight: 900;
+    }
+    .mini-action {
+      width: 100%;
+      min-height: 42px;
+      margin-top: 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--mist);
+      color: var(--leaf-2);
+      font-weight: 900;
+    }
+    .layout {
+      position: relative;
+      width: var(--layout-w);
+      min-width: 220px;
+      height: var(--layout-h);
+      min-height: 260px;
+      margin: auto;
+      border: 2px solid var(--leaf-2);
+      background: #f4fbfc;
+      border-radius: var(--radius);
+    }
+    .layout-guide-line {
+      position: absolute;
+      background: rgba(43, 167, 183, .1);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .layout-guide-line.v {
+      top: 0;
+      bottom: 0;
+      width: 1px;
+      transform: translateX(-50%);
+    }
+    .layout-guide-line.h {
+      left: 0;
+      right: 0;
+      height: 1px;
+      transform: translateY(-50%);
+    }
+    .plant-dot {
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      display: grid;
+      place-items: center;
+      border-radius: 999px;
+      transform: translate(-50%, -50%);
+      font-size: 15px;
+      background: white;
+      border: 1px solid rgba(27, 135, 153, .25);
+    }
+    .plant-dot.comp { width: 14px; height: 14px; font-size: 12px; background: #e7f7ed; }
+    .plant-dot.refugia { width: 15px; height: 15px; font-size: 12px; background: #fff5de; }
+    .spacing-guide {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: linear-gradient(#ffffff, #ecf8fb);
+      padding: 12px;
+      overflow: hidden;
+    }
+    .spacing-guide-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .spacing-guide-head strong { color: var(--leaf-2); font-size: 14px; }
+    .spacing-guide-head span { display: block; color: var(--muted); font-size: 11px; font-weight: 800; margin-top: 2px; }
+    .guide-arrow {
+      width: 34px;
+      height: 34px;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: var(--mist);
+      color: var(--leaf-2);
+      font-size: 18px;
+      font-weight: 900;
+    }
+    .guide-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin: 8px 0 10px;
+    }
+    .guide-tab {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--paper);
+      color: var(--muted);
+      padding: 7px 5px;
+      font-size: 10px;
+      font-weight: 900;
+    }
+    .guide-tab.active {
+      background: var(--leaf-2);
+      border-color: var(--leaf-2);
+      color: white;
+    }
+    .spacing-stage {
+      position: relative;
+      height: 178px;
+      border: 1px solid #cde4d5;
+      border-radius: var(--radius);
+      background: #fbfffc;
+    }
+    .guide-grid-line {
+      position: absolute;
+      background: rgba(43, 167, 183, .1);
+      z-index: 0;
+    }
+    .guide-grid-line.v { top: 0; bottom: 0; width: 1px; }
+    .guide-grid-line.h { left: 0; right: 0; height: 1px; }
+    .spacing-dot {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      display: grid;
+      place-items: center;
+      z-index: 3;
+    }
+    .spacing-line {
+      position: absolute;
+      background: var(--leaf-2);
+      opacity: .72;
+      z-index: 2;
+    }
+    .spacing-line.h { height: 2px; transform: translateY(-50%); }
+    .spacing-line.v { width: 2px; transform: translateX(-50%); }
+    .spacing-line::before,
+    .spacing-line::after {
+      content: "";
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-top: 2px solid var(--leaf-2);
+      border-right: 2px solid var(--leaf-2);
+    }
+    .spacing-line.h::before { left: -2px; top: -3px; transform: rotate(-135deg); }
+    .spacing-line.h::after { right: -2px; top: -3px; transform: rotate(45deg); }
+    .spacing-line.v::before { top: -2px; left: -3px; transform: rotate(-45deg); }
+    .spacing-line.v::after { bottom: -2px; left: -3px; transform: rotate(135deg); }
+    .spacing-label {
+      position: absolute;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      color: var(--leaf-2);
+      font-size: 10px;
+      font-weight: 900;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(27, 135, 153, .07);
+      transform: translate(-50%, -50%);
+      z-index: 4;
+    }
+    .companion-strip {
+      position: absolute;
+      border: 1px dashed rgba(27, 135, 153, .45);
+      background: rgba(223, 244, 232, .65);
+      border-radius: 6px;
+      z-index: 1;
+    }
+    .guide-caption {
+      margin-top: 9px;
+      color: var(--muted);
+      font-size: 11px;
+      line-height: 1.35;
+      font-weight: 760;
+    }
+    .field-tabs {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .field-tab {
+      min-width: 116px;
+      border: 1px solid var(--line);
+      background: var(--paper);
+      color: var(--muted);
+      border-radius: var(--radius);
+      padding: 10px;
+      text-align: left;
+    }
+    .field-tab.active {
+      border-color: var(--leaf);
+      background: var(--mist);
+      color: var(--leaf-2);
+    }
+    .field-tab strong { display: block; font-size: 13px; }
+    .field-tab span { display: block; margin-top: 2px; font-size: 11px; font-weight: 700; }
+    .demo-strip {
+      border: 1px solid rgba(159, 225, 203, .52);
+      background: linear-gradient(135deg, #158898, #2ba7b7);
+      color: #effbf4;
+      border-radius: var(--radius);
+      padding: 13px;
+      display: grid;
+      gap: 9px;
+    }
+    .demo-strip p { color: #bfead9; font-size: 13px; line-height: 1.42; }
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      padding: 5px;
+      background: var(--mist);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+    .segment {
+      border: 0;
+      border-radius: 6px;
+      padding: 9px 6px;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 850;
+    }
+    .segment.active { background: var(--paper); color: var(--leaf-2); box-shadow: 0 3px 12px rgba(27, 135, 153, .08); }
+    .segment.mini { padding: 7px 5px; font-size: 11px; }
+    .danger-btn {
+      border: 1px solid var(--red-line);
+      background: var(--red);
+      color: #8b2525;
+      border-radius: var(--radius);
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 900;
+    }
+    .danger-btn:disabled { opacity: .45; cursor: default; }
+    .scale-stage {
+      display: grid;
+      grid-template-columns: 34px minmax(0, 1fr);
+      grid-template-rows: auto 30px;
+      gap: 7px;
+      align-items: stretch;
+    }
+    .scale-left {
+      grid-column: 1;
+      grid-row: 1;
+      position: relative;
+      border-right: 1px solid #9bbcab;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .scale-left span:first-child { position: absolute; top: 0; right: 7px; }
+    .scale-left span:last-child { position: absolute; bottom: 0; right: 7px; }
+    .scale-bottom {
+      grid-column: 2;
+      grid-row: 2;
+      position: relative;
+      border-top: 1px solid #9bbcab;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .scale-bottom span:first-child { position: absolute; left: 0; top: 6px; }
+    .scale-bottom span:last-child { position: absolute; right: 0; top: 6px; }
+    .shape {
+      display: inline-block;
+      width: var(--s, 14px);
+      height: var(--s, 14px);
+      background: var(--c, var(--leaf));
+      border: 1px solid rgba(27, 135, 153, .28);
+      box-shadow: 0 0 0 2px rgba(255,255,255,.72);
+    }
+    .shape.circle { border-radius: 50%; }
+    .shape.square { border-radius: 3px; }
+    .shape.diamond { border-radius: 2px; transform: rotate(45deg); }
+    .shape.triangle {
+      width: 0;
+      height: 0;
+      background: transparent;
+      border-left: calc(var(--s, 14px) / 2) solid transparent;
+      border-right: calc(var(--s, 14px) / 2) solid transparent;
+      border-bottom: var(--s, 14px) solid var(--c, var(--leaf));
+      box-shadow: none;
+    }
+    .plant-dot.shape-dot {
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+    }
+    .legend { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+    .bottom-nav {
+      display: none;
+      border-top: 1px solid var(--line);
+      background: rgba(255, 255, 255, .96);
+      backdrop-filter: blur(12px);
+      padding: 7px 6px 12px;
+      flex: 0 0 auto;
+    }
+    .bottom-nav.show { display: flex; }
+    .nav-btn {
+      flex: 1;
+      border: 0;
+      background: transparent;
+      color: #8a9a90;
+      display: grid;
+      place-items: center;
+      gap: 2px;
+      padding: 5px 2px;
+      font-size: 10px;
+      font-weight: 800;
+    }
+    .nav-btn .ico { font-size: 20px; }
+    .nav-btn.active { color: var(--leaf-2); }
+    .login {
+      min-height: 100%;
+      display: grid;
+      align-content: center;
+      padding: 34px 24px;
+      background:
+        linear-gradient(155deg, rgba(223, 244, 232, .18), transparent 45%),
+        var(--leaf-2);
+      color: white;
+    }
+    .logo-mark {
+      width: 54px;
+      height: 54px;
+      display: grid;
+      place-items: center;
+      background: rgba(255, 255, 255, .12);
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: var(--radius);
+      font-size: 32px;
+      margin-bottom: 14px;
+    }
+    .login h1 { font-size: 42px; color: white; }
+    .login .sub { color: #a6e2ec; }
+    .login .input { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .24); color: white; }
+    .login .input::placeholder { color: rgba(255,255,255,.62); }
+    .login .btn { margin-top: 12px; background: #a6e2ec; border-color: #a6e2ec; color: var(--leaf-2); }
+    @media (min-width: 900px) {
+      .phone { width: min(100%, 980px); }
+      .scr { background: var(--wash); }
+      .top, .section { max-width: 760px; margin: 0 auto; width: 100%; }
+      .top { margin-top: 0; }
+      .login { min-height: calc(100vh - 82px); padding-inline: calc((100% - 460px) / 2); }
+      .dashboard-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 14px; align-items: start; }
+      .layout { min-width: 340px; min-height: 360px; }
+    }
+    /* ── Onboarding step bar ── */
+    .step-bar { display:flex; align-items:center; margin-bottom:18px; }
+    .step-node { display:flex; flex-direction:column; align-items:center; gap:5px; }
+    .step-node span { font-size:10px; font-weight:800; color:var(--muted); white-space:nowrap; letter-spacing:.3px; }
+    .step-node.active span { color:var(--leaf); }
+    .step-node.done span { color:var(--leaf-2); }
+    .step-bubble { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:900; background:var(--mist); color:var(--muted); border:1.5px solid var(--line); transition:background .2s,color .2s; }
+    .step-node.active .step-bubble { background:var(--leaf); color:#fff; border-color:var(--leaf); box-shadow:0 0 0 3px rgba(43,167,183,.15); }
+    .step-node.done  .step-bubble { background:var(--leaf-2); color:#fff; border-color:var(--leaf-2); }
+    .step-connector { flex:1; height:2px; background:var(--line); margin:0 6px; margin-bottom:20px; }
+    .step-connector.done { background:var(--leaf-2); }
+    /* ── Field hero card ── */
+    .field-hero { display:flex; flex-direction:column; align-items:center; justify-content:center; background:linear-gradient(135deg,var(--mint),var(--mist)); border:1.5px dashed var(--line); border-radius:16px; padding:28px 16px; gap:8px; }
+    .field-hero-icon { font-size:52px; line-height:1; }
+    .field-hero-hint { font-size:12px; font-weight:800; color:var(--leaf-2); letter-spacing:.3px; }
+    /* ── Tutorial inline scene ── */
+    .tut-scene-inline { width:100%; height:260px; border-radius:14px; overflow:hidden; border:1px solid var(--line); background:#edf7f1; }
+    /* ── Onboarding step cards ── */
+    .ob-steps { display:grid; gap:10px; }
+    .ob-step  { display:flex; align-items:flex-start; gap:12px; background:var(--mist); border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+    .ob-num   { width:28px; height:28px; background:var(--leaf); color:#fff; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:900; flex-shrink:0; margin-top:1px; }
+    .ob-text strong { display:block; font-size:13px; color:var(--ink); font-weight:800; }
+    .ob-text span   { display:block; font-size:11.5px; color:var(--muted); margin-top:3px; line-height:1.4; }
+    /* ── Field plots (S_field visual) ── */
+    .fplots-wrap { display:flex; gap:10px; flex-wrap:wrap; }
+    .fplot {
+      flex:0 0 calc(50% - 5px); border:2px solid var(--line); border-radius:14px;
+      overflow:hidden; cursor:pointer; transition:border-color .15s,box-shadow .15s;
+      background:var(--paper);
+    }
+    .fplot:hover { border-color:var(--leaf); }
+    .fplot-active { border-color:var(--leaf); box-shadow:0 0 0 3px rgba(43,167,183,.1); }
+    .fplot-soil {
+      background:linear-gradient(180deg,#5a3010 0%,#3c1e07 100%);
+      height:72px; display:flex; align-items:flex-end; justify-content:center;
+      gap:6px; padding:8px 10px; position:relative;
+    }
+    .fplot-soil::before {
+      content:''; position:absolute; inset:0;
+      background:linear-gradient(90deg,rgba(43,167,183,.08) 1px,transparent 1px),linear-gradient(rgba(43,167,183,.06) 1px,transparent 1px);
+      background-size:12px 12px;
+    }
+    .fplot-bedstrip {
+      background:#7a9e4a; border-radius:3px 3px 0 0;
+      height:52px; min-width:14px; position:relative; z-index:1;
+      border:1px solid rgba(255,255,255,.15);
+    }
+    .fplot-footer { display:flex; align-items:center; gap:8px; padding:8px 10px; }
+    .fplot-emoji { font-size:18px; flex-shrink:0; }
+    .fplot-name { font-size:12px; font-weight:800; color:var(--ink); line-height:1.2; }
+    .fplot-sub  { font-size:10px; color:var(--muted); margin-top:1px; }
+    .fplot-add {
+      background:var(--mist); border-style:dashed;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      min-height:120px; gap:2px;
+    }
+    .fplot-plus { font-size:28px; color:var(--leaf); font-weight:300; line-height:1; }
+    .fplot-add .fplot-name { color:var(--leaf-2); }
+    /* ── Scan popup ── */
+    .scan-popup-overlay {
+      position:fixed; inset:0; background:rgba(8,30,38,.55);
+      display:flex; align-items:flex-end; justify-content:center;
+      z-index:500; padding:0 0 24px;
+      backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px);
+      animation:fadeUp .22s ease;
+    }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(24px)} to{opacity:1;transform:translateY(0)} }
+    .scan-popup {
+      background:var(--paper); border-radius:20px 20px 16px 16px;
+      padding:22px 20px 18px; width:calc(100% - 32px); max-width:400px;
+      box-shadow:0 -4px 32px rgba(0,0,0,.18); text-align:center;
+    }
+    .scan-popup-icon { font-size:40px; margin-bottom:8px; }
+    .scan-popup h3 { font-size:20px; letter-spacing:-.4px; margin-bottom:14px; }
+    .scan-result-row { display:flex; gap:10px; justify-content:center; margin-bottom:16px; }
+    .scan-result-chip {
+      flex:1; max-width:120px; border-radius:10px; padding:10px 8px;
+      border:1px solid var(--line);
+      font-size:18px; font-weight:900; line-height:1;
+    }
+    .scan-result-chip span { display:block; font-size:10px; font-weight:700; margin-top:4px; opacity:.75; }
+    /* ── Field overview ── */
+    .field-ov-wrap { border:1.5px solid var(--line); border-radius:14px; overflow:hidden; }
+    .field-ov-label {
+      background:var(--leaf-2); color:#fff;
+      font-size:11px; font-weight:800; letter-spacing:.5px;
+      padding:7px 14px;
+    }
+    .field-ov-container {
+      background:linear-gradient(135deg,#3a1e08,#5a3010);
+      min-height:140px; display:flex; flex-wrap:wrap;
+      gap:10px; padding:16px; align-items:flex-start;
+    }
+    .field-ov-bed {
+      position:relative; border-radius:8px; min-width:80px;
+      border:2px solid rgba(255,255,255,.25); cursor:default;
+    }
+    .field-ov-bed.band-white  { background:rgba(43,167,183,.72);  border-color:rgba(159,225,203,.5); }
+    .field-ov-bed.band-yellow { background:rgba(180,140,20,.72); border-color:rgba(234,214,128,.5); }
+    .field-ov-bed.band-orange { background:rgba(180,90,20,.72);  border-color:rgba(229,170,112,.5); }
+    .field-ov-bed.band-red    { background:rgba(160,40,40,.72);  border-color:rgba(227,160,160,.5); }
+    .field-ov-bed-inner {
+      position:absolute; inset:0; display:flex; flex-direction:column;
+      align-items:center; justify-content:center; gap:2px; padding:6px;
+    }
+    .field-ov-bed-inner strong { font-size:11px; color:#fff; font-weight:900; }
+    .field-ov-bed-inner span  { font-size:9px;  color:rgba(255,255,255,.8); }
+    .field-ov-dot { width:12px; height:12px; border-radius:3px; flex-shrink:0; }
+    .field-ov-dot.band-white  { background:var(--leaf); }
+    .field-ov-dot.band-yellow { background:#d9a51e; }
+    .field-ov-dot.band-orange { background:#c07030; }
+    .field-ov-dot.band-red    { background:#c03030; }
+    /* Tutorial SVG animations (reusable for both modal & inline) */
+    @keyframes insertSoil2 {
+      0%,12%  { transform:translateY(0);    }
+      40%     { transform:translateY(27px); }
+      52%     { transform:translateY(22px); }
+      64%     { transform:translateY(27px); }
+      84%,100%{ transform:translateY(0);    }
+    }
+    #device-anim2 { animation:insertSoil2 3.2s cubic-bezier(.4,0,.6,1) infinite; }
+    @keyframes btnGlow2 { 0%{opacity:.75;transform:scale(1)} 100%{opacity:0;transform:scale(2.6)} }
+    #btn-pulse2 { transform-box:fill-box; transform-origin:center; animation:btnGlow2 1.6s ease-out infinite; }
+    @keyframes arrCasc { 0%,15%{opacity:0;transform:translateY(-5px)} 45%{opacity:1;transform:translateY(4px)} 75%,100%{opacity:0;transform:translateY(10px)} }
+    .arr1b{animation:arrCasc 1.8s ease-in-out infinite;animation-delay:0s}
+    .arr2b{animation:arrCasc 1.8s ease-in-out infinite;animation-delay:.32s}
+    .arr3b{animation:arrCasc 1.8s ease-in-out infinite;animation-delay:.64s}
+    /* ── Polyculture companion styles ── */
+    .polycat-card {
+      display:flex; align-items:center; gap:12px;
+      padding:12px 14px; border:1.5px solid var(--line);
+      background:var(--paper); border-radius:var(--radius);
+      cursor:pointer; transition:border-color .15s,background .15s;
+      text-align:left; width:100%;
+    }
+    .polycat-card.active-cat { border-color:var(--leaf); background:var(--mist); }
+    .polycat-card.locked-cat { opacity:0.5; cursor:default; }
+    .polycat-symbol {
+      width:36px; height:36px; border-radius:var(--radius);
+      display:grid; place-items:center; font-size:17px; flex-shrink:0;
+      background:var(--wash); border:1px solid var(--line);
+    }
+    .polycat-toggle {
+      width:24px; height:24px; border-radius:50%;
+      border:2px solid var(--line); background:var(--wash);
+      display:grid; place-items:center; flex-shrink:0; margin-left:auto;
+      font-size:12px; font-weight:900; color:var(--muted);
+    }
+    .polycat-card.active-cat .polycat-toggle { background:var(--leaf); border-color:var(--leaf); color:white; }
+    .optimality-wrap {
+      background:var(--mist); border:1.5px solid var(--line);
+      border-radius:var(--radius); padding:14px 16px;
+      display:flex; align-items:center; gap:14px;
+    }
+    .optimality-score {
+      font-size:44px; font-weight:950; letter-spacing:-1.5px;
+      line-height:1; color:var(--leaf-2); flex-shrink:0;
+    }
+    .optimality-bar { height:8px; border-radius:999px; background:var(--line); overflow:hidden; margin-top:6px; }
+    .optimality-bar span { display:block; height:100%; border-radius:inherit; background:var(--leaf); transition:width .35s ease; }
+    .polycat-layout { border-radius:12px; overflow:hidden; background:#1a3a28; }
+    .polycat-unlock-note {
+      font-size:11px; color:var(--leaf-2); background:var(--mint); border:1px solid var(--line);
+      border-radius:6px; padding:7px 10px; margin-top:4px; line-height:1.4; font-weight:750;
+    }
+    /* ── Plant option picker ── */
+    .plant-opts-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .plant-opt {
+      border:1.5px solid var(--line); border-radius:10px; padding:10px 10px 9px;
+      background:var(--paper); cursor:pointer; text-align:left;
+      transition:border-color .15s,background .15s;
+    }
+    .plant-opt.selected-opt { border-color:var(--leaf); background:var(--mist); }
+    .plant-opt-icon { font-size:22px; line-height:1; margin-bottom:5px; }
+    .plant-opt-name { font-size:12px; font-weight:800; color:var(--ink); line-height:1.2; }
+    .plant-opt-sci  { font-size:9px; color:var(--muted); font-style:italic; margin-top:1px; }
+    .plant-opt-score { display:inline-block; font-size:11px; font-weight:900; padding:2px 7px; border-radius:999px; margin-top:5px; }
+    .score-high { background:var(--mist); color:var(--leaf-2); }
+    .score-mid  { background:var(--yellow); color:#76580a; }
+    .score-low  { background:var(--red); color:#8b2525; }
+    .catrow { display:flex; align-items:center; gap:10px; padding:4px 0; }
+    .catsym { width:28px; height:28px; border-radius:6px; display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+    /* ── Login logo ── */
+    .login-logo-wrap { margin-bottom:18px; }
+    .login-logo-name { font-size:42px; font-weight:950; color:white; letter-spacing:-1px; margin-top:10px; display:block; }
+    .login-logo-sub { color:#a6e2ec; margin-top:4px; font-size:15px; line-height:1.4; }
+    /* ── Survey screen ── */
+    .survey-opt-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    .survey-opt {
+      border:1.5px solid var(--line); border-radius:10px; padding:12px 8px;
+      background:var(--paper); cursor:pointer; text-align:center;
+      font-size:12px; font-weight:700; color:var(--ink);
+      display:flex; flex-direction:column; align-items:center; gap:5px;
+      transition:border-color .15s,background .15s; line-height:1.3;
+    }
+    .survey-opt.sel { border-color:var(--leaf); background:var(--mist); color:var(--leaf-2); }
+    .survey-opt-icon { font-size:20px; }
+    /* ── AI loading screen ── */
+    .ai-loading-wrap { display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:80vh; padding:32px 24px; text-align:center; gap:22px; }
+    .ai-ring-wrap { position:relative; width:100px; height:100px; }
+    .ai-ring-svg { width:100%; height:100%; animation:aiSpin 1.4s linear infinite; transform-origin:center; }
+    @keyframes aiSpin { to { transform:rotate(360deg); } }
+    .ai-ring-inner { position:absolute; top:14px; left:14px; width:72px; height:72px; border-radius:50%; background:var(--mist); border:1.5px solid var(--line); display:grid; place-items:center; font-size:30px; animation:aiPulse 1.4s ease-in-out infinite; }
+    @keyframes aiPulse { 0%,100%{transform:scale(1);opacity:.85} 50%{transform:scale(1.08);opacity:1} }
+    .ai-step-list { display:flex; flex-direction:column; gap:8px; width:100%; max-width:270px; text-align:left; }
+    .ai-step-row { font-size:12px; font-weight:750; color:var(--muted); display:flex; align-items:center; gap:10px; }
+    .ai-step-row.done { color:var(--leaf-2); }
+    .ai-step-row.active { color:var(--ink); }
+    .ai-step-badge { width:20px; height:20px; border-radius:50%; display:grid; place-items:center; font-size:10px; font-weight:900; flex-shrink:0; }
+    .ai-step-row.done  .ai-step-badge { background:var(--leaf); color:white; }
+    .ai-step-row.active .ai-step-badge { background:var(--mist); border:2px solid var(--leaf); animation:aiPulse .9s ease-in-out infinite; }
+    .ai-step-row:not(.done):not(.active) .ai-step-badge { background:var(--line); color:var(--muted); }
+    /* ── Pros/cons card ── */
+    .proscons-card { background:var(--wash); border:1.5px solid var(--line); border-radius:var(--radius); padding:14px 16px; display:flex; flex-direction:column; gap:7px; }
+    .proscons-row { display:flex; align-items:flex-start; gap:9px; font-size:12px; line-height:1.45; color:var(--ink); font-weight:600; }
+    .proscons-dot { width:20px; height:20px; border-radius:50%; display:grid; place-items:center; font-size:10px; font-weight:900; flex-shrink:0; margin-top:1px; }
+    .proscons-dot.pro { background:var(--mist); color:var(--leaf-2); }
+    .proscons-dot.con { background:rgba(185,50,30,.12); color:#8b3020; }
+    .risk-warn { background:rgba(185,50,30,.08); border:1.5px solid rgba(185,50,30,.28); border-radius:8px; padding:8px 10px; font-size:11px; font-weight:800; color:#8b3020; display:flex; gap:6px; align-items:flex-start; line-height:1.4; margin-top:4px; }
+    /* ── Category accordion ── */
+    .cat-priority-badge { font-size:9px; font-weight:900; padding:2px 7px; border-radius:999px; background:var(--leaf); color:white; letter-spacing:.3px; }
+    .cat-accordion { border:1.5px solid var(--line); border-radius:12px; overflow:hidden; transition:border-color .2s; }
+    .cat-accordion.is-priority { border-color:var(--leaf-2); }
+    .cat-accordion.is-cancelled { border-color:var(--red-line) !important; }
+    .cat-accordion.is-cancelled .cat-acc-header { background:var(--red); }
+    .cat-cancel-warn { padding:12px 14px; font-size:11px; font-weight:700; color:#8b3020; line-height:1.55; border-top:1px solid var(--red-line); background:rgba(185,50,30,.06); }
+    .btn-cancel-cat { background:none; border:1.5px solid var(--red-line); color:#8b3020; font-size:11px; font-weight:800; padding:6px 14px; border-radius:999px; display:block; margin:8px 10px 10px; width:calc(100% - 20px); }
+    .btn-restore-cat { background:none; border:1.5px solid var(--leaf); color:var(--leaf-2); font-size:11px; font-weight:800; padding:6px 14px; border-radius:999px; display:block; margin:10px; width:calc(100% - 20px); }
+    .cat-acc-header {
+      width:100%; display:flex; align-items:center; gap:10px; padding:12px 14px;
+      background:var(--paper); cursor:pointer; text-align:left;
+      transition:background .15s;
+    }
+    .cat-accordion.is-priority .cat-acc-header { background:var(--mist); }
+    .cat-acc-header:active { background:var(--mint); }
+    .cat-acc-arrow { font-size:11px; color:var(--muted); transition:transform .25s; flex-shrink:0; }
+    .cat-accordion.open .cat-acc-arrow { transform:rotate(180deg); }
+    .cat-acc-body {
+      border-top:1px solid var(--line);
+      animation:slideDown .22s ease;
+    }
+    @keyframes slideDown {
+      from { opacity:0; transform:translateY(-6px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .cat-not-needed { font-size:10px; color:var(--muted); font-weight:600; padding:2px 7px; border-radius:999px; background:var(--wash); border:1px solid var(--line); }
+    .skip-warn-banner { display:flex; gap:10px; align-items:flex-start; font-size:12px; line-height:1.5; color:#6a2510; font-weight:650; }
+    .skip-warn-icon { font-size:18px; flex-shrink:0; margin-top:1px; }
+  </style>
+</head>
+<body>
+  <main class="phone">
+    <div class="statusbar">
+      <span id="clock">9:41</span>
+      <span><span class="mqtt-dot" id="mqtt-dot"></span><span id="mqtt-txt">MQTT</span></span>
+    </div>
+    <div class="scr" id="scr"></div>
+    <nav class="bottom-nav" id="bottom-nav">
+      <button class="nav-btn" data-tab="dashboard" onclick="showMain('dashboard')"><span class="ico">⌂</span><span>Home</span></button>
+      <button class="nav-btn" data-tab="beds" onclick="showMain('beds')"><span class="ico">▦</span><span>Beds</span></button>
+      <button class="nav-btn" data-tab="sensor" onclick="showMain('sensor')"><span class="ico">◌</span><span>Sensor</span></button>
+      <button class="nav-btn" data-tab="settings" onclick="showMain('settings')"><span class="ico">⚙</span><span>Settings</span></button>
+    </nav>
+  </main>
+
+  <script>
+    const crops = [
+      {id:'cabai', n:'Bird chili', common:'Chili', scientific:'Capsicum frutescens', visual:'🌶️', spacing:[50,60], ph:[6,7], temp:[24,28], yield:0.75, fertilizer:'High nitrogen early; phosphorus and potassium during flowering', special:'Prune side shoots and apply mulch', companions:['kemangi','marigold','bayam']},
+      {id:'terung', n:'Purple eggplant', common:'Eggplant', scientific:'Solanum melongena', visual:'🍆', spacing:[60,70], ph:[5.5,6.8], temp:[26,29], yield:1.4, fertilizer:'N 150 kg/ha; P2O5 130 kg/ha', special:'Remove old leaves and stake plants', companions:['kemangi','buncis','zinnia']},
+      {id:'jagung', n:'Corn', common:'Corn', scientific:'Zea mays', visual:'🌽', spacing:[75,20], ph:[5.5,7.5], temp:[25,33], yield:0.28, fertilizer:'N 120-150 kg/ha; P2O5 60 kg/ha', special:'Good for intercropping and climbing structure', companions:['kacang_panjang','bunga_matahari','calopogonium']},
+      {id:'padi', n:'Upland rice', common:'Upland rice', scientific:'Oryza sativa', visual:'🌾', spacing:[25,25], ph:[5,6.5], temp:[25,35], yield:0.045, fertilizer:'N 90 kg/ha; manure 5 t/ha', special:'Plant at the start of the rainy season', companions:['kenikir','semanggi','sereh']},
+      {id:'singkong', n:'Cassava', common:'Cassava', scientific:'Manihot esculenta', visual:'🪵', spacing:[100,100], ph:[4.5,7], temp:[20,30], yield:3.2, fertilizer:'High K2O 120 kg/ha; moderate nitrogen', special:'Thin shoots and use an intercropping system', companions:['kedelai_sela','arachis','marigold']},
+      {id:'ubi', n:'Sweet potato', common:'Sweet potato', scientific:'Ipomoea batatas', visual:'🍠', spacing:[30,70], ph:[5.5,6.5], temp:[24,30], yield:0.85, fertilizer:'High potassium; minimal nitrogen for tuber growth', special:'Turn vines periodically', companions:['buncis','kenikir','sereh']},
+      {id:'tomat', n:'Tomato', common:'Tomato', scientific:'Solanum lycopersicum', visual:'🍅', spacing:[50,70], ph:[6,7], temp:[20,27], yield:2.2, fertilizer:'N 150 kg/ha; calcium to reduce blossom-end rot', special:'Intensive staking and side-shoot pruning', companions:['kemangi','marigold','selada']},
+      {id:'kelapa', n:'Coconut', common:'Coconut', scientific:'Cocos nucifera', visual:'🥥', spacing:[900,900], ph:[5,8], temp:[27,32], yield:45, fertilizer:'K 2 kg/tree/year; NaCl', special:'Clean the crown and fertilize around the root zone', companions:['arachis','mucuna','sereh']},
+      {id:'kedelai', n:'Soybean', common:'Soybean', scientific:'Glycine max', visual:'🌱', spacing:[40,15], ph:[6,6.5], temp:[25,30], yield:0.055, fertilizer:'P 60 kg/ha; Rhizobium inoculation', special:'Inoculate seeds with Bradyrhizobium', companions:['jagung_sela','kubis','zinnia','krokot']},
+      {id:'talas', n:'Taro', common:'Taro', scientific:'Colocasia esculenta', visual:'🍃', spacing:[50,50], ph:[5.5,6.5], temp:[21,27], yield:1.8, fertilizer:'High organic matter; tolerates wet soil', special:'Requires very moist soil', companions:['pegagan','torenia','sereh']}
+    ];
+
+    const companionDb = {
+      kemangi:{n:'Basil', common:'Basil', kind:'Herb repellent', visual:'🌿', spacing:[30,30], ph:[6,7], temp:[22,30], note:'Repels whiteflies and thrips; fits between crop rows.', detail:'Aromatic border or row insert for tomato, chili, and eggplant beds.', caution:'Needs regular moisture and pruning.'},
+      marigold:{n:'Marigold', common:'Marigold', kind:'Refugia', visual:'🌼', spacing:[45,45], ph:[6,7.5], temp:[18,30], note:'Repels root nematodes and attracts beneficial insects.', detail:'Strong perimeter flower, useful near Solanaceae crops.', caution:'Best in full sun; avoid overcrowding seedlings.'},
+      bayam:{n:'Amaranth', common:'Amaranth', kind:'Short-cycle crop', visual:'🥬', spacing:[15,15], ph:[6,7], temp:[25,35], note:'Fast harvest filler; shades bare soil.', detail:'Good early-cycle intercrop before main canopy closes.', caution:'Harvest young to avoid competition.'},
+      buncis:{n:'Bean', common:'Bean', kind:'Legume companion', visual:'🫘', spacing:[20,40], ph:[6,7], temp:[18,25], note:'Adds nitrogen and uses a different canopy layer.', detail:'Works as a light companion when trellised carefully.', caution:'Keep away from garlic-heavy sections.'},
+      zinnia:{n:'Zinnia', common:'Zinnia', kind:'Refugia', visual:'🌸', spacing:[30,30], ph:[5.5,7.5], temp:[20,32], note:'Attracts pollinators and syrphid flies.', detail:'Colorful refugia patch for predator support.', caution:'Needs airflow to prevent mildew.'},
+      kacang_panjang:{n:'Yardlong bean', common:'Yardlong bean', kind:'Legume companion', visual:'🫛', spacing:[25,75], ph:[5.5,6.5], temp:[25,35], note:'Fixes nitrogen and can use corn as structure.', detail:'Classic vertical layer for corn polyculture.', caution:'Needs support and regular harvest.'},
+      bunga_matahari:{n:'Sunflower', common:'Sunflower', kind:'Refugia', visual:'🌻', spacing:[60,60], ph:[6,7.5], temp:[20,32], note:'Attracts bees and natural predators.', detail:'Use as perimeter marker and wind cue.', caution:'Can shade small crops if placed inside rows.'},
+      calopogonium:{n:'Calopogonium', common:'Calopo', kind:'LCC', visual:'☘️', spacing:[40,40], ph:[5,6.5], temp:[24,32], note:'Living cover crop for weed suppression.', detail:'Low cover for larger bed systems.', caution:'Control spread near young seedlings.'},
+      kenikir:{n:'Cosmos', common:'Cosmos', kind:'Refugia', visual:'🌺', spacing:[40,40], ph:[5.5,7], temp:[22,32], note:'Attracts predators for aphids and leafhoppers.', detail:'Good edge refugia in warm beds.', caution:'Prune before it dominates edges.'},
+      semanggi:{n:'Clover', common:'Clover', kind:'Ground cover', visual:'☘️', spacing:[20,20], ph:[6,7], temp:[18,28], note:'Living mulch for moist soil cover.', detail:'Useful where soil should stay covered and cool.', caution:'Not for very dry beds.'},
+      sereh:{n:'Lemongrass', common:'Lemongrass', kind:'Repellent', visual:'🌾', spacing:[50,50], ph:[5.5,7.5], temp:[24,32], note:'Aromatic edge plant that helps confuse pests.', detail:'Use on corners or borders rather than between tight rows.', caution:'Clumps get large over time.'},
+      kedelai_sela:{n:'Soybean intercrop', common:'Soybean intercrop', kind:'Legume companion', visual:'🌱', spacing:[40,15], ph:[6,6.5], temp:[25,30], note:'Low intercropping layer that adds nitrogen.', detail:'Fits below cassava while light is available.', caution:'pH needs are narrower than cassava.'},
+      arachis:{n:'Arachis pintoi', common:'Pinto peanut', kind:'Ground cover', visual:'🍀', spacing:[40,40], ph:[5.5,7], temp:[22,32], note:'Perennial living mulch and erosion control.', detail:'Strong choice below coconut or cassava.', caution:'Needs establishment time.'},
+      mucuna:{n:'Mucuna bracteata', common:'Mucuna', kind:'LCC', visual:'🌿', spacing:[100,100], ph:[5,6.5], temp:[24,32], note:'Large living cover for plantations.', detail:'Excellent for coconut spacing and soil cover.', caution:'Too vigorous for small vegetable beds.'},
+      selada:{n:'Lettuce', common:'Lettuce', kind:'Short-cycle crop', visual:'🥬', spacing:[20,20], ph:[6,7], temp:[15,25], note:'Fast harvest filler; shades bare soil.', detail:'Best in early tomato growth or cooler sections.', caution:'Bolts under high heat.'},
+      jagung_sela:{n:'Corn strip', common:'Corn strip', kind:'Structure crop', visual:'🌽', spacing:[75,20], ph:[5.5,7.5], temp:[25,33], note:'Adds vertical structure and canopy diversity.', detail:'Use in strips beside soybean, not as a dense mix.', caution:'Can outcompete if planted too close.'},
+      kubis:{n:'Cabbage', common:'Cabbage', kind:'Between-row crop', visual:'🥬', spacing:[40,50], ph:[5.5,6.5], temp:[15,20], note:'Compact leaf crop for between-row placement where shade is controlled.', detail:'Place between soybean rows when airflow is good and harvest timing is short.', caution:'Needs cooler sections and steady moisture.'},
+      krokot:{n:'Purslane', common:'Purslane', kind:'Ground cover', visual:'🌿', spacing:[20,20], ph:[5.5,7], temp:[25,35], note:'Heat-tolerant soil cover and mineral accumulator.', detail:'Keeps bare soil shaded in hot beds.', caution:'Can spread quickly.'},
+      pegagan:{n:'Gotu kola', common:'Gotu kola', kind:'Ground cover', visual:'🍀', spacing:[20,20], ph:[5.5,7], temp:[22,30], note:'Loves moist beds and covers soil around taro.', detail:'Pairs well with wet or partly shaded raised beds.', caution:'Avoid drought stress.'},
+      torenia:{n:'Torenia', common:'Wishbone flower', kind:'Refugia', visual:'🌷', spacing:[20,20], ph:[5.5,6.5], temp:[20,28], note:'Small flowering refugia for shaded humid areas.', detail:'Good near talas where taller flowers struggle.', caution:'Needs moist soil.'}
+    };
+
+    const sensorState = {
+      hum_soil: null,
+      ph: null,
+      temp: null,
+      lat: null,
+      lon: null,
+      ts: null,
+      mqttConnected: false,
+      geoError: null
+    };
+    const mqttConfig = {
+      broker: 'wss://broker.emqx.io:8084/mqtt',
+      topic: 'polyfarm/moisture-node-1/sensors'
+    };
+    let mqttClient = null;
+    const seedFields = [
+      {
+        name:'Farm A',
+        crop:'cabai',
+        target:80,
+        layoutMode:'edge',
+        chosen:{},
+        placements:{},
+        beds:[
+          {id:'A1', name:'Bed A1', length:7, width:2, ph:6.2, moisture:52, lat:-6.2001, lng:106.8171},
+        ]
+      },
+    ];
+    const st = {
+      screen:'login',
+      tab:'dashboard',
+      fields: JSON.parse(JSON.stringify(seedFields)),
+      activeField:0,
+      fieldName:'Farm A',
+      crop:'cabai',
+      target:80,
+      layoutMode:'edge',
+      q:'',
+      setupBed:0,
+      scanned:0,
+      activeBed:'A1',
+      expandedBed:null,
+      mapPopupBed:null,
+      guideStep:0,
+      chosen:{},
+      placements:{},
+      polycatOpen:{},
+      polycatCancelled:{},
+      survey: {season:'rainy', pests:['caterpillar'], irrigation:true, chemFert:false},
+      beds:[
+        {id:'A1', name:'Bed A1', length:7, width:2, ph:6.2, moisture:52, lat:-6.2001, lng:106.8171},
+      ]
+    };
+
+    function saveField() {
+      st.fields[st.activeField] = {
+        name: st.fieldName,
+        crop: st.crop,
+        target: st.target,
+        layoutMode: st.layoutMode,
+        chosen: {...st.chosen},
+        placements: {...st.placements},
+        beds: st.beds.map(b => ({...b}))
+      };
+    }
+    function loadField(index) {
+      st.activeField = clamp(index, 0, st.fields.length - 1);
+      const f = st.fields[st.activeField];
+      st.fieldName = f.name;
+      st.crop = f.crop;
+      st.target = f.target;
+      st.layoutMode = f.layoutMode || 'edge';
+      st.chosen = {...(f.chosen || {})};
+      st.placements = {...(f.placements || {})};
+      st.beds = f.beds.map(b => ({...b}));
+      st.setupBed = 0;
+      st.q = '';
+      st.activeBed = st.beds[0]?.id || 'A1';
+      st.expandedBed = null;
+      st.mapPopupBed = null;
+      render();
+    }
+    function createField() {
+      const n = st.fields.length + 1;
+      st.fields.push({
+        name:`Field ${n}`,
+        crop:'cabai',
+        target:60,
+        layoutMode:'edge',
+        chosen:{},
+        placements:{},
+        beds:[{id:'A1', name:'Bed A1', length:7, width:1.2, ph:6.1, moisture:46, lat:-6.2005, lng:106.8175}]
+      });
+      loadField(st.fields.length - 1);
+      st.screen = 'field';
+      st.tab = 'dashboard';
+      st.expandedBed = null;
+      st.mapPopupBed = null;
+      render();
+    }
+    function removeField() {
+      if (st.fields.length <= 1) return;
+      const removed = st.activeField;
+      st.fields.splice(removed, 1);
+      st.activeField = clamp(removed - 1, 0, st.fields.length - 1);
+      const f = st.fields[st.activeField];
+      st.fieldName = f.name;
+      st.crop = f.crop;
+      st.target = f.target;
+      st.layoutMode = f.layoutMode || 'edge';
+      st.chosen = {...(f.chosen || {})};
+      st.placements = {...(f.placements || {})};
+      st.beds = f.beds.map(b => ({...b}));
+      st.setupBed = 0;
+      st.activeBed = st.beds[0]?.id || 'A1';
+      st.expandedBed = null;
+      st.mapPopupBed = null;
+      render();
+    }
+    function startDemo() {
+      saveField();
+      const demo = JSON.parse(JSON.stringify(seedFields[1]));
+      const existing = st.fields.findIndex(f => f.name === demo.name);
+      if (existing >= 0) st.fields[existing] = demo;
+      else st.fields.push(demo);
+      loadField(existing >= 0 ? existing : st.fields.length - 1);
+      st.screen = 'field';
+      render();
+    }
+    function fieldTabs() {
+      return `<div class="field-tabs">
+        ${st.fields.map((f, i) => {
+          const c = crops.find(x => x.id === f.crop) || crops[0];
+          return `<button class="field-tab ${i===st.activeField?'active':''}" onclick="loadField(${i})"><strong>${f.name}</strong><span>${c.common} · ${f.beds.length} ${f.beds.length === 1 ? 'bed' : 'beds'}</span></button>`;
+        }).join('')}
+        <button class="field-tab" onclick="createField()"><strong>+ New field</strong><span>start Chili onboarding</span></button>
+      </div>`;
+    }
+    function crop() { return crops.find(x => x.id === st.crop) || crops[0]; }
+    function clamp(v, min, max) { return Math.min(Math.max(v, min), max); }
+    function num(v, fallback) { const n = Number(String(v).replace(',', '.')); return Number.isFinite(n) ? n : fallback; }
+    function fmt(v, d=0) { return new Intl.NumberFormat('en-US', {maximumFractionDigits:d}).format(v); }
+    function fmtPlain(v, d=2) { return Number(v).toFixed(d).replace(/\.?0+$/, ''); }
+    function fmtPh(v) { return (Math.round(Number(v) * 10) / 10).toFixed(1).replace(/\.0$/, ''); }
+    function fmtRange(r) { return `${fmtPh(r[0])}-${fmtPh(r[1])}`; }
+    function bedArea(b) { return b.length * b.width; }
+    function totalArea() { return st.beds.reduce((a,b) => a + bedArea(b), 0) || 1; }
+    function bedShare(b) { return bedArea(b) / totalArea(); }
+    function selectedCompanion(b) { return st.chosen[b.id] || crop().companions[0]; }
+    function suggestedPlacement(id) {
+      if (['jagung_sela','bunga_matahari','sereh','marigold'].includes(id)) return 'perimeter';
+      if (['kubis','selada','bayam','buncis','kacang_panjang'].includes(id)) return 'between';
+      return 'edge';
+    }
+    function selectedPlacement(b) { return st.placements[b.id] || suggestedPlacement(selectedCompanion(b)) || st.layoutMode; }
+    function placementLabel(mode) {
+      return mode === 'perimeter' ? 'Perimeter' : mode === 'between' ? 'Between rows' : 'Side rows';
+    }
+    function chooseCompanion(bid, id) {
+      st.chosen[bid] = id;
+      st.placements[bid] = suggestedPlacement(id);
+      render();
+    }
+    function setCompanionPlacement(bid, mode) {
+      st.placements[bid] = mode;
+      render();
+    }
+    function toggleBedExpanded(id) {
+      st.expandedBed = st.expandedBed === id ? null : id;
+      st.activeBed = id;
+      render(false);
+    }
+    function viewBedDetails(id) {
+      st.activeBed = id;
+      st.expandedBed = id;
+      st.mapPopupBed = null;
+      showMain('beds');
+    }
+    function openBedPopup(id) {
+      st.activeBed = id;
+      st.mapPopupBed = id;
+      render(false);
+    }
+    function closeBedPopup() {
+      st.mapPopupBed = null;
+      render(false);
+    }
+    function bedCoord(b, index = 0) {
+      const lat = b.lat ?? sensorState.lat ?? (-6.2 - index * .0002);
+      const lng = b.lng ?? sensorState.lon ?? (106.817 + index * .0002);
+      return {lat, lng};
+    }
+    function axisPositions(sizeCm, gapCm, count = null) {
+      const n = count ?? Math.max(1, Math.floor(sizeCm / Math.max(gapCm, 1)));
+      if (n <= 1) return [sizeCm / 2];
+      const span = (n - 1) * gapCm;
+      const start = (sizeCm - span) / 2;
+      return Array.from({length:n}, (_, i) => start + i * gapCm);
+    }
+    function percentPos(cm, totalCm) {
+      return clamp((cm / Math.max(totalCm, 1)) * 100, 0, 100);
+    }
+    function bedGeometry(b, p = calcBed(b)) {
+      const widthCm = b.width * 100;
+      const lengthCm = b.length * 100;
+      return {
+        widthCm,
+        lengthCm,
+        xs: axisPositions(widthCm, p.actualX, p.cols),
+        ys: axisPositions(lengthCm, p.actualY, p.rows)
+      };
+    }
+    function companionPositions(b, p, comp, placement, g) {
+      const positions = [];
+      const compX = Math.max(10, comp.spacing?.[0] || p.actualX);
+      const compY = Math.max(10, comp.spacing?.[1] || p.actualY);
+      const add = (x, y) => positions.push({x:percentPos(x, g.widthCm), y:percentPos(y, g.lengthCm)});
+      if (placement === 'perimeter') {
+        const edgeY = Math.min(compY / 2, g.lengthCm * .05);
+        const edgeX = Math.min(compX / 2, g.widthCm * .08);
+        axisPositions(g.widthCm, compX).forEach(x => {
+          add(x, edgeY);
+          add(x, g.lengthCm - edgeY);
+        });
+        axisPositions(g.lengthCm, compY).forEach(y => {
+          add(edgeX, y);
+          add(g.widthCm - edgeX, y);
+        });
+      } else if (placement === 'between') {
+        const lanes = [];
+        for (let i = 0; i < g.xs.length - 1; i++) {
+          const gap = g.xs[i + 1] - g.xs[i];
+          if (gap >= compX * .55) lanes.push((g.xs[i] + g.xs[i + 1]) / 2);
+        }
+        if (!lanes.length) lanes.push(g.widthCm / 2);
+        const yGap = Math.max(compY, p.actualY);
+        axisPositions(g.lengthCm, yGap).forEach(y => lanes.forEach(x => add(x, y)));
+      } else {
+        const sideX = Math.min(compX / 2, g.widthCm * .08);
+        axisPositions(g.lengthCm, compY).forEach(y => {
+          add(sideX, y);
+          add(g.widthCm - sideX, y);
+        });
+      }
+      return positions;
+    }
+
+    function rangeScore(value, range, soft, hard) {
+      const gap = Math.max(range[0] - value, value - range[1], 0);
+      if (gap <= soft) return 100;
+      if (gap >= hard) return 35;
+      return Math.round(100 - ((gap - soft) / (hard - soft)) * 55);
+    }
+    function phScore(ph, phRange) {
+      if (ph === null || ph === undefined) return 1.0;
+      const [lo, hi] = phRange;
+      const gap = Math.max(lo - ph, ph - hi, 0);
+      if (gap === 0) return 1.0;
+      return Math.max(0.6, 1.0 - (gap / 1.5) * 0.4);
+    }
+    function moistureScore(hum) {
+      if (hum === null || hum === undefined) return 1.0;
+      if (hum >= 45 && hum <= 80) return 1.0;
+      if (hum > 80) return 0.85;
+      if (hum <= 30) return 0.75;
+      return 0.75 + ((hum - 30) / 15) * 0.25;
+    }
+    function band(score) {
+      if (score >= 82) return {cls:'band-white', label:'Good'};
+      if (score >= 70) return {cls:'band-yellow', label:'Watch'};
+      if (score >= 55) return {cls:'band-orange', label:'Caution'};
+      return {cls:'band-red', label:'High risk'};
+    }
+    function calcBed(b) {
+      const c = crop();
+      const [sx, sy] = c.spacing;
+      const cols = Math.max(1, Math.floor((b.width * 100) / sx));
+      const rows = Math.max(1, Math.floor((b.length * 100) / sy));
+      const count = cols * rows;
+      const ph  = sensorState.ph  !== null ? sensorState.ph  : b.ph;
+      const hum = sensorState.hum_soil !== null ? sensorState.hum_soil : b.moisture;
+      const ps  = phScore(ph, c.ph);
+      const ms  = moistureScore(hum);
+      const yieldKg     = count * c.yield * ps * ms;
+      const idealYieldKg = count * c.yield;
+      const bedTargetKg = st.target * bedShare(b);
+      const bedsNeeded  = yieldKg > 0
+        ? Math.ceil(bedTargetKg / (yieldKg / (b.width * b.length)))
+        : null;
+      const phGainKg = Math.max(0, Math.round((idealYieldKg * ms - yieldKg) * 10) / 10);
+      const fitness  = Math.round(ps * ms * 100);
+
+      const compId = selectedCompanion(b);
+      const comp   = companionDb[compId];
+      let companionCount;
+      if (comp) {
+        const k = comp.kind.toLowerCase();
+        if (k.includes('refugia') || k.includes('ground') || k.includes('lcc') || k.includes('cover')) {
+          companionCount = Math.max(4, Math.round(count / 9));
+        } else if (k.includes('legume')) {
+          companionCount = Math.max(2, Math.round(rows / 3.5) * Math.max(1, Math.floor(cols / 2)));
+        } else {
+          companionCount = Math.max(4, Math.round((rows + cols) * 0.8));
+        }
+      } else {
+        companionCount = Math.max(4, Math.round((rows + cols) * 0.8));
+      }
+
+      return {c, sx, sy, actualX:sx, actualY:sy, cols, rows, count, yieldKg, idealYieldKg,
+              bedTargetKg, bedsNeeded, phGainKg, ps, ms, fitness, companionCount, ph, hum};
+    }
+    function planNote(p) {
+      if (p.bedsNeeded && p.bedsNeeded > st.beds.length)
+        return `Your ${st.beds.length} bed${st.beds.length!==1?'s':''} can yield ~${fmt(p.yieldKg,1)} kg at current soil conditions. For ${fmt(st.target)} kg you need ~${p.bedsNeeded} beds.`;
+      if (p.phGainKg > 0.5)
+        return `Adjusting pH to the ideal range for ${p.c.common} could add ~${fmtPlain(p.phGainKg, 1)} kg per bed.`;
+      if (p.fitness < 55)
+        return 'Soil conditions are far outside the recommended range. Fix moisture and pH before planting.';
+      if (p.fitness < 70)
+        return 'Soil conditions need correction for best results.';
+      if (p.fitness < 82)
+        return 'Within watch range. No alarm yet — keep an eye on soil conditions.';
+      return 'Recommendation is within the safe range.';
+    }
+    function phBandForBed(b) {
+      const ph = sensorState.ph !== null ? sensorState.ph : b.ph;
+      const score = rangeScore(ph, crop().ph, .12, .8);
+      if (score >= 82) return {cls:'ph-good', label:'Optimal'};
+      if (ph < crop().ph[0]) return {cls:score >= 55 ? 'band-orange' : 'band-red', label:score >= 55 ? 'Acidic' : 'Very acidic'};
+      return {cls:score >= 55 ? 'band-orange' : 'band-red', label:score >= 55 ? 'Alkaline' : 'Very alkaline'};
+    }
+    function phRecommendation(b) {
+      const ph = sensorState.ph !== null ? sensorState.ph : b.ph;
+      const [min, max] = crop().ph;
+      if (ph < min - .45) return 'Add 150g/m² of lime before transplanting.';
+      if (ph < min) return 'Add 150g/m² of lime and retest after watering.';
+      if (ph > max + .45) return 'Add compost and avoid extra ash this cycle.';
+      if (ph > max) return 'Blend organic matter and monitor next scan.';
+      return 'pH is optimal. Keep current soil treatment.';
+    }
+    function farmerDensityText(p) {
+      if (p.fitness < 55) return 'Too crowded. Add more bed area or lower the harvest target.';
+      if (p.fitness < 82) return 'A little tight. Keep airflow open and monitor plant strength.';
+      return 'Spacing is comfortable for this target.';
+    }
+    function bedActionHTML(b, p = calcBed(b)) {
+  const info = polycatLayoutInfo(b);
+  const yieldNote = p.bedsNeeded && p.bedsNeeded > st.beds.length
+    ? `<div class="panel" style="background:var(--yellow);border-color:var(--yellow-line)"><p style="font-size:12px;font-weight:750;color:#76580a">At current soil conditions, this bed yields ~${fmt(p.yieldKg,1)} kg. For ${fmt(st.target)} kg total, ~${p.bedsNeeded} beds are needed.</p></div>`
+    : p.phGainKg > 0.5
+    ? `<div class="panel" style="background:var(--mist)"><p style="font-size:12px;font-weight:750;color:var(--leaf-2)">Improving pH to ideal range could add ~${fmtPlain(p.phGainKg,1)} kg on this bed.</p></div>`
+    : '';
+  const step3 = info
+    ? `<div class="plain-item"><i>3</i><div><strong>Plant ${info.refugiaActive?info.refugiaName:''}${info.refugiaActive&&info.herbsActive?' + ':''}${info.herbsActive?info.herbsName:''} as companions</strong><span>${info.refugiaActive?info.refugiaName+' along both long edges (45cm). ':''}${info.herbsActive?info.herbsName+' at both short ends (50cm).':''}</span></div></div>`
+    : `<div class="plain-item"><i>3</i><div><strong>Add ${companionDb[selectedCompanion(b)].common.toLowerCase()} as companion</strong><span>${placementLabel(selectedPlacement(b))}. ${companionDb[selectedCompanion(b)].note}</span></div></div>`;
+  return `${yieldNote}<div class="plain-list">
+    <div class="plain-item"><i>1</i><div><strong>Plant ${p.count} ${crop().common.toLowerCase()} plants</strong><span>Use ${p.actualX} cm between plants and ${p.actualY} cm between rows.</span></div></div>
+    <div class="plain-item"><i>2</i><div><strong>${phRecommendation(b)}</strong><span>Current pH is ${fmtPh(p.ph)} for this bed.</span></div></div>
+    ${step3}
+  </div>`;
+}
+    function fieldNextStepHTML() {
+      const worst = st.beds.map(b => ({b, p:calcBed(b)})).sort((a, b) => a.p.fitness - b.p.fitness)[0];
+      if (!worst) return '';
+      const status = band(worst.p.fitness);
+      return `<div class="decision-card ${status.cls}">
+        <h3>${status.label === 'Good' ? 'Ready to plant' : `Check Bed ${worst.b.id} first`}</h3>
+        <p>${status.label === 'Good' ? `${crop().common} layout is ready. Use the bed map below for placement.` : planNote(worst.p)}</p>
+      </div>`;
+    }
+    function matchFor(comp, b, index) {
+      const p = calcBed(b);
+      const role = comp.kind.includes('Refugia') ? 4 : comp.kind.includes('Ground') ? 1 : 0;
+      return clamp(Math.round(p.fitness * .5 + (96 - index * 5 + role) * .5), 48, 99);
+    }
+    function cropShape(id = st.crop) {
+      const map = {
+        cabai:['triangle','#c9472f'],
+        terung:['circle','#6f4aa2'],
+        jagung:['diamond','#d9a51e'],
+        padi:['square','#9fb957'],
+        singkong:['square','#8a6a3f'],
+        ubi:['diamond','#b96b35'],
+        tomat:['circle','#c55237'],
+        kelapa:['circle','#7b5d35'],
+        kedelai:['circle','#4d9b57'],
+        talas:['diamond','#4d8b72']
+      };
+      return map[id] || ['circle', '#0d6b50'];
+    }
+    function companionShape(id) {
+      const map = {
+        jagung_sela:['diamond','#d9a51e'],
+        marigold:['circle','#d7a11b'],
+        zinnia:['circle','#c45a93'],
+        bunga_matahari:['circle','#e0ad25'],
+        kemangi:['square','#0d6b50'],
+        selada:['square','#86b85b'],
+        bayam:['square','#4f9b65'],
+        buncis:['diamond','#5f9f58'],
+        kacang_panjang:['diamond','#3f8f4c'],
+        arachis:['circle','#66a43f'],
+        krokot:['square','#5e9861'],
+        pegagan:['circle','#54975d'],
+        torenia:['circle','#7d83c9'],
+        sereh:['triangle','#789d3b'],
+        kubis:['square','#6ea85d']
+      };
+      return map[id] || ['square', '#0d6b50'];
+    }
+    function shapeHTML(kind, color, size = 14) {
+      return `<span class="shape ${kind}" style="--c:${color};--s:${size}px"></span>`;
+    }
+    function setGuideStep(step) { st.guideStep = (step + 3) % 3; render(false); }
+    function spacingGuideHTML(b) {
+      const p = calcBed(b);
+      const [mainKind, mainColor] = cropShape(st.crop);
+      const mainCropName = crop().common;
+      const mainCropLower = mainCropName.toLowerCase();
+      const dot = (x, y, kind = mainKind, color = mainColor, size = 13, title = crop().n) =>
+        `<span class="spacing-dot" style="left:${x}%;top:${y}%" title="${title}">${shapeHTML(kind, color, size)}</span>`;
+      const scenario = st.guideStep % 3;
+      const scenarioNames = [`${mainCropName} gap`, 'Row gap', 'Companion'];
+      const cropGrid = [[30,30],[50,30],[70,30],[30,56],[50,56],[70,56],[30,82],[50,82],[70,82]];
+      const mainDots = cropGrid.map(([x,y]) => dot(x,y)).join('');
+      const cropGuides = [30,50,70].map(x => `<span class="guide-grid-line v" style="left:${x}%"></span>`).join('');
+      const rowGuides  = [30,56,82].map(y => `<span class="guide-grid-line h" style="top:${y}%"></span>`).join('');
+      const cropOnly = `${mainDots}
+        <span class="spacing-line h" style="left:30%;width:20%;top:56%"></span>
+        <span class="spacing-label" style="left:40%;top:45%">${p.actualX} cm between ${mainCropLower}</span>`;
+      const rowOnly = `${mainDots}
+        <span class="spacing-line v" style="left:50%;top:30%;height:26%"></span>
+        <span class="spacing-label" style="left:62%;top:43%">${p.actualY} cm row gap</span>`;
+
+      const info = polycatLayoutInfo(b);
+      let companionOnly, captions, legendHTML;
+
+      if (info) {
+        const mKind = 'circle',   mColor = '#f5a623';
+        const lKind = 'triangle', lColor = '#3d8c30';
+        const refugiaName = info.refugiaName, herbsName = info.herbsName;
+        companionOnly = `
+          ${info.herbsActive ? `<span class="companion-strip" style="left:18%;right:18%;top:3%;height:16%"></span>
+            ${[30,50,70].map(x => dot(x,10,lKind,lColor,14,herbsName)).join('')}` : ''}
+          ${[30,50,70].map(x => dot(x,42)).join('')}${[30,50,70].map(x => dot(x,67)).join('')}
+          ${info.refugiaActive ? `<span class="companion-strip" style="left:1%;top:30%;bottom:18%;width:14%"></span><span class="companion-strip" style="right:1%;top:30%;bottom:18%;width:14%"></span>
+            ${dot(8,42,mKind,mColor,13,refugiaName)}${dot(92,42,mKind,mColor,13,refugiaName)}
+            ${dot(8,67,mKind,mColor,13,refugiaName)}${dot(92,67,mKind,mColor,13,refugiaName)}` : ''}
+          ${info.herbsActive ? `<span class="companion-strip" style="left:18%;right:18%;bottom:3%;height:16%"></span>
+            ${[30,50,70].map(x => dot(x,89,lKind,lColor,14,herbsName)).join('')}` : ''}`;
+        captions = [
+          `Use this repeat for plant-to-plant distance inside one ${mainCropLower} row.`,
+          `Use this repeat for the next ${mainCropLower} row, measured center to center.`,
+          `${refugiaName} lines both long edges (45cm apart). ${herbsName} closes both short ends (50cm apart). Measure each separately from ${mainCropLower}.`
+        ];
+        legendHTML = `<span class="chip">${shapeHTML(mainKind,mainColor,10)} ${crop().n}</span>
+          ${info.refugiaActive ? `<span class="chip">${shapeHTML(mKind,mColor,10)} ${refugiaName}: Side rows</span>` : ''}
+          ${info.herbsActive   ? `<span class="chip">${shapeHTML(lKind,lColor,10)} ${herbsName}: Ends</span>` : ''}`;
+      } else {
+        const compId = selectedCompanion(b);
+        const comp = companionDb[compId];
+        const placement = selectedPlacement(b);
+        const [compKind, compColor] = companionShape(compId);
+        companionOnly = placement === 'perimeter'
+          ? `<span class="companion-strip" style="left:23%;right:23%;top:7%;height:18%"></span>
+            ${[30,50,70].map(x => dot(x,13,compKind,compColor,15,comp.n)).join('')}
+            ${[30,50,70].map(x => dot(x,56)).join('')}
+            <span class="spacing-line v" style="left:30%;top:13%;height:43%"></span>
+            <span class="spacing-label" style="left:43%;top:34%">${comp.common.toLowerCase()} edge to ${mainCropLower}</span>`
+          : placement === 'between'
+            ? `${[30,50,70].map(x => dot(x,30)).join('')}${[30,50,70].map(x => dot(x,82)).join('')}
+              ${dot(40,56,compKind,compColor,12,comp.n)}${dot(60,56,compKind,compColor,12,comp.n)}
+              <span class="companion-strip" style="left:36%;right:36%;top:42%;height:28%"></span>
+              <span class="spacing-line v" style="left:40%;top:30%;height:26%"></span>
+              <span class="spacing-label" style="left:56%;top:43%">companion between rows</span>`
+            : `${[30,50,70].map(x => dot(x,30)).join('')}${[30,50,70].map(x => dot(x,56)).join('')}${[30,50,70].map(x => dot(x,82)).join('')}
+              ${dot(17,56,compKind,compColor,13,comp.n)}${dot(83,56,compKind,compColor,13,comp.n)}
+              <span class="companion-strip" style="left:10%;top:22%;bottom:10%;width:14%"></span><span class="companion-strip" style="right:10%;top:22%;bottom:10%;width:14%"></span>
+              <span class="spacing-line h" style="left:17%;width:13%;top:56%"></span>
+              <span class="spacing-label" style="left:26%;top:66%">side companion offset</span>`;
+        captions = [
+          `Use this repeat for plant-to-plant distance inside one ${mainCropLower} row.`,
+          `Use this repeat for the next ${mainCropLower} row, measured center to center.`,
+          `${comp.n} uses ${placementLabel(placement).toLowerCase()} placement, so measure it separately from ${mainCropLower} spacing.`
+        ];
+        legendHTML = `<span class="chip">${shapeHTML(mainKind,mainColor,10)} ${crop().n}</span>
+          <span class="chip">${shapeHTML(compKind,compColor,10)} ${comp.n}: ${placementLabel(placement)}</span>`;
+      }
+
+      const scenarioBody = [cropOnly, rowOnly, companionOnly][scenario];
+      const guideLines = scenario === 0 ? cropGuides : scenario === 1 ? rowGuides : '';
+      return `<div class="spacing-guide">
+        <div class="spacing-guide-head">
+          <button class="guide-arrow" onclick="setGuideStep(${scenario - 1})" aria-label="Previous spacing guide">‹</button>
+          <div>
+            <strong>Spacing guide</strong>
+            <span>${scenarioNames[scenario]} · zoomed grid</span>
+          </div>
+          <button class="guide-arrow" onclick="setGuideStep(${scenario + 1})" aria-label="Next spacing guide">›</button>
+        </div>
+        <div class="guide-tabs">
+          ${scenarioNames.map((name, idx) => `<button class="guide-tab ${idx===scenario?'active':''}" onclick="setGuideStep(${idx})">${name}</button>`).join('')}
+        </div>
+        <div class="spacing-stage">
+          ${guideLines}
+          ${scenarioBody}
+        </div>
+        <p class="guide-caption">${captions[scenario]}</p>
+        <div class="legend">${legendHTML}</div>
+      </div>`;
+    }
+    function renameBed(i, name) {
+      st.beds[i].name = name.trim() || st.beds[i].id;
+      saveField();
+      render(false);
+    }
+    function stepBar(current, total) {
+      const labels = ['Field','Bed','Tutorial','Scan'];
+      return `<div class="step-bar">${Array.from({length:total},(_,i)=>{
+        const n=i+1, state=n<current?'done':n===current?'active':'pending';
+        return `${i>0?`<div class="step-connector${n<=current?' done':''}"></div>`:''}
+        <div class="step-node ${state}">
+          <div class="step-bubble">${n<current?'✓':n}</div>
+          <span>${labels[i]||''}</span>
+        </div>`;
+      }).join('')}</div>`;
+    }
+    function setField(k, v) {
+      if (k === 'target') st.target = clamp(num(v, st.target), 1, 50000);
+      else st[k] = v;
+      saveField();
+      render();
+    }
+    function setCrop(id) { st.crop = id; st.chosen = {}; saveField(); render(); }
+    function setLayoutMode(mode) { st.layoutMode = mode; saveField(); render(); }
+    function setBed(i) { st.setupBed = clamp(i, 0, st.beds.length - 1); render(); }
+    function bedLabel(i) { return `${String.fromCharCode(65 + Math.floor(i / 3))}${(i % 3) + 1}`; }
+    function addBed() {
+      const i = st.beds.length;
+      const id = bedLabel(i);
+      st.beds.push({id, name:`Bed ${id}`, length:7, width:1.2, ph:Number((6.2 - (i % 3) * .25).toFixed(1)), moisture:46, lat:-6.2001 - i * .0002, lng:106.8171 + i * .0002});
+      st.setupBed = i;
+      saveField();
+      render();
+    }
+    function removeBed(i) {
+      if (st.beds.length <= 1) return;
+      delete st.chosen[st.beds[i].id];
+      st.beds.splice(i,1);
+      st.beds.forEach((b, idx) => b.id = bedLabel(idx));
+      st.setupBed = clamp(st.setupBed, 0, st.beds.length - 1);
+      st.activeBed = st.beds[0]?.id || 'A1';
+      saveField();
+      render();
+    }
+    function editBed(i, key, value) {
+      const limits = key === 'length' ? [1, 200] : [0.4, 20];
+      st.beds[i][key] = clamp(Math.round(num(value, st.beds[i][key]) * 100) / 100, limits[0], limits[1]);
+      saveField();
+      render();
+    }
+    function adjustBed(i, key, delta) {
+      const limits = key === 'length' ? [1, 200] : [0.4, 20];
+      st.beds[i][key] = clamp(Math.round((st.beds[i][key] + delta) * 100) / 100, limits[0], limits[1]);
+      saveField();
+      render();
+    }
+    function numberControl(i, key, label, unit, step) {
+      const b = st.beds[i];
+      return `<div class="field">
+        <label>${label}</label>
+        <div class="num-control">
+          <button class="stepper" onclick="adjustBed(${i},'${key}',-${step})">-</button>
+          <input class="input" inputmode="decimal" type="text" pattern="[0-9]*[.,]?[0-9]*" value="${fmtPlain(b[key])}" onchange="editBed(${i},'${key}',this.value)" onkeydown="if(event.key==='Enter'){editBed(${i},'${key}',this.value);this.blur()}" aria-label="${label}">
+          <button class="stepper" onclick="adjustBed(${i},'${key}',${step})">+</button>
+        </div>
+        <p class="sub" style="font-size:12px;margin-top:0">${unit}</p>
+      </div>`;
+    }
+
+    let scanTimer = null;
+    function nav(screen) {
+      if (scanTimer) { clearTimeout(scanTimer); clearInterval(scanTimer); scanTimer = null; }
+      st.screen = screen;
+      if (screen === 'scan') {
+        st.currentScanBed = st.currentScanBed ?? 0;
+        st.scanPopup = false;
+        st.scanning = true;
+        render();
+        scanTimer = setTimeout(() => {
+          st.scanning = false;
+          st.scanPopup = true;
+          st.scanned = st.currentScanBed + 1;
+          render(false);
+        }, 2400);
+        return;
+      }
+      if (screen === 'ailoading') {
+        st.screen = 'ailoading';
+        st.aiStep = 0;
+        render();
+        scanTimer = setTimeout(() => { st.aiStep = 1; render(false); }, 900);
+        scanTimer = setTimeout(() => { st.aiStep = 2; render(false); }, 1800);
+        scanTimer = setTimeout(() => { nav('companion'); }, 2800);
+        return;
+      }
+      if (screen === 'main') st.tab = 'dashboard';
+      render();
+    }
+    function showMain(tab) { st.screen = 'main'; st.tab = tab; render(); }
+
+    function setSurvey(key, val) {
+      if (!st.survey) st.survey = {};
+      st.survey[key] = val;
+      render(false);
+    }
+    function togglePest(p) {
+      if (!st.survey) st.survey = {};
+      if (!st.survey.pests) st.survey.pests = [];
+      if (p === 'none') {
+        st.survey.pests = st.survey.pests.includes('none') ? [] : ['none'];
+      } else {
+        st.survey.pests = st.survey.pests.filter(x => x !== 'none');
+        const idx = st.survey.pests.indexOf(p);
+        if (idx >= 0) st.survey.pests.splice(idx, 1); else st.survey.pests.push(p);
+      }
+      render(false);
+    }
+    function bedMixProsCons(bedId) {
+      const b = st.beds.find(x => x.id === bedId) || st.beds[0];
+      const choices = st.polycatChoice?.[bedId] || {};
+      const sv = st.survey || {};
+      const pests = sv.pests || [];
+      const pros = [], cons = [];
+      // pH compatibility across all selections
+      let phMismatches = 0;
+      POLYCAT_DEFS.forEach(cat => {
+        const plant = POLYCAT_PLANTS[cat.key].find(p => p.id === choices[cat.key]);
+        if (!plant?.ph) return;
+        const bph = sensorState.ph !== null ? sensorState.ph : b.ph;
+        const gap = Math.max((plant.ph[0] - bph), (bph - plant.ph[1]), 0);
+        if (gap > 0.5) { phMismatches++; cons.push(`${plant.name} (${cat.label}) is outside its ideal pH range — may underperform at pH ${fmtPh(bph)}`); }
+      });
+      if (phMismatches === 0) pros.push(`All selected plants are compatible with pH ${fmtPh(sensorState.ph !== null ? sensorState.ph : b.ph)}`);
+      // Season
+      if (sv.season === 'dry') {
+        const droughtIds = ['krokot_gc','sereh_h','kunyit_h','arachis_gc','crotalaria_lcc'];
+        if (POLYCAT_DEFS.some(cat => droughtIds.includes(choices[cat.key]))) pros.push('Mix includes drought-tolerant plants suited for dry season');
+        const wetIds = ['selada_ic','semanggi_gc','pegagan_gc'];
+        if (POLYCAT_DEFS.some(cat => wetIds.includes(choices[cat.key]))) cons.push('Some selections prefer moist conditions — monitor during dry months');
+      } else if (sv.season === 'rainy') {
+        const moistIds = ['pegagan_gc','mucuna_lcc','calopo_lcc'];
+        if (POLYCAT_DEFS.some(cat => moistIds.includes(choices[cat.key]))) pros.push('Rainy season supports ground cover and LCC establishment');
+        if ((sensorState.hum_soil !== null ? sensorState.hum_soil : b.moisture) > 65) cons.push('High moisture in rainy season may increase fungal risk in dense plantings');
+      }
+      // Pests
+      if (pests.includes('aphids')) {
+        const repelIds = ['kemangi_h','sereh_h','marigold_r','zinnia_r'];
+        if (POLYCAT_DEFS.some(cat => repelIds.includes(choices[cat.key]))) pros.push('Selected mix includes aphid-repelling plants (active protection)');
+        else cons.push('Aphids detected — consider Marigold or Basil in the mix for better protection');
+      }
+      if (pests.includes('caterpillar')) {
+        const catIds = ['marigold_r','zinnia_r','kenikir_r'];
+        if (POLYCAT_DEFS.some(cat => catIds.includes(choices[cat.key]))) pros.push('Refugia selection attracts parasitoid wasps that control caterpillars');
+      }
+      if (pests.includes('fungi')) {
+        const fungiIds = ['kunyit_h','jahe_h'];
+        if (POLYCAT_DEFS.some(cat => fungiIds.includes(choices[cat.key]))) pros.push('Turmeric/Ginger provides antifungal compounds — active soil protection');
+        else cons.push('Fungal issues present — Turmeric or Ginger would add antifungal protection');
+      }
+      // Irrigation
+      if (sv.irrigation === false) {
+        const lowWaterIds = ['krokot_gc','arachis_gc','kunyit_h','sereh_h','crotalaria_lcc'];
+        if (POLYCAT_DEFS.some(cat => lowWaterIds.includes(choices[cat.key]))) pros.push('Several selections are low-water — practical without irrigation');
+        const needWaterIds = ['selada_ic','pegagan_gc','semanggi_gc'];
+        if (POLYCAT_DEFS.some(cat => needWaterIds.includes(choices[cat.key]))) cons.push('Some plants need consistent moisture — risk of stress without irrigation');
+      }
+      // Chemical fert
+      if (sv.chemFert === true) {
+        const lccIds = ['mucuna_lcc','calopo_lcc','crotalaria_lcc','pueraria_lcc'];
+        if (POLYCAT_DEFS.some(cat => lccIds.includes(choices[cat.key]))) pros.push('LCC selection fixes nitrogen naturally — reduces chemical fertilizer dependency');
+      }
+      if (pros.length === 0) pros.push('All plants are compatible with current bed conditions');
+      if (cons.length === 0) cons.push('No significant risks detected with current selection');
+      return { pros: pros.slice(0, 3), cons: cons.slice(0, 2) };
+    }
+    function plantRiskText(plant, catKey, b) {
+      const bph = sensorState.ph !== null ? sensorState.ph : b.ph;
+      const phGap = Math.max((plant.ph?.[0]||5) - bph, bph - (plant.ph?.[1]||8), 0);
+      if (phGap > 0.5) return `pH ${fmtPh(bph)} is outside ${plant.name}'s ideal range (${(plant.ph?.[0]||'?')}–${(plant.ph?.[1]||'?')}) — may cause nutrient deficiency or poor growth`;
+      if (phGap > 0.2) return `pH slightly outside ideal range — monitor plant vigor in the first two weeks`;
+      const sv = st.survey || {};
+      if (sv.season === 'dry' && ['selada_ic','semanggi_gc'].includes(plant.id)) return `${plant.name} prefers cooler, wetter conditions — may bolt or fail to establish in dry season`;
+      if (sv.irrigation === false && ['pegagan_gc','selada_ic'].includes(plant.id)) return `${plant.name} needs consistent moisture — high risk of wilting without irrigation`;
+      const mo = sensorState.hum_soil !== null ? sensorState.hum_soil : b.moisture;
+      if (catKey === 'groundcover' && plant.id === 'semanggi_gc' && mo < 40) return 'Clover needs higher moisture to establish — may fail in this dry bed';
+      return 'Lower match score — will still grow, but not optimal for this specific bed';
+    }
+
+    function S_login() {
+      return `<section class="login">
+        <div class="login-logo-wrap">
+          <svg viewBox="0 0 90 90" xmlns="http://www.w3.org/2000/svg" width="86" height="86">
+            <defs>
+              <linearGradient id="pG" x1="85%" y1="5%" x2="15%" y2="95%">
+                <stop offset="0%" stop-color="#3ecad8"/>
+                <stop offset="50%" stop-color="#2a7ca0"/>
+                <stop offset="100%" stop-color="#1c4a70"/>
+              </linearGradient>
+              <linearGradient id="hiG" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#5cd8e8"/>
+                <stop offset="100%" stop-color="#2a9cba"/>
+              </linearGradient>
+              <linearGradient id="lfG" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="rgba(255,255,255,0.97)"/>
+                <stop offset="100%" stop-color="rgba(255,255,255,0.68)"/>
+              </linearGradient>
+              <clipPath id="cc"><circle cx="45" cy="45" r="35"/></clipPath>
+            </defs>
+            <!-- Outer teal ring -->
+            <circle cx="45" cy="45" r="44" fill="rgba(255,255,255,0.08)"/>
+            <circle cx="45" cy="45" r="41.5" fill="none" stroke="#2ba7b7" stroke-width="7"/>
+            <g clip-path="url(#cc)">
+              <!-- P vertical stem -->
+              <rect x="13" y="11" width="14" height="67" rx="7" fill="url(#pG)"/>
+              <!-- P bowl with inner hole via evenodd -->
+              <path fill-rule="evenodd" d="
+                M 27,11 L 46,11 Q 71,11 71,31 Q 71,51 46,51 L 27,51 Z
+                M 27,22 L 41,22 Q 60,22 60,31 Q 60,40 41,40 L 27,40 Z
+              " fill="url(#pG)"/>
+              <!-- 3D highlight blob on upper-right of bowl -->
+              <ellipse cx="57" cy="21" rx="11" ry="8.5" fill="url(#hiG)" opacity="0.72"/>
+              <!-- White leaf — sweeps from upper-right diagonally across the bowl -->
+              <path d="M41,15 C54,11 70,19 67,36 C61,28 50,25 45,30 C42,24 41,15 41,15 Z" fill="url(#lfG)"/>
+              <!-- Leaf midrib vein -->
+              <path d="M42,16 Q61,27 63,35" fill="none" stroke="rgba(255,255,255,0.40)" stroke-width="1.6" stroke-linecap="round"/>
+              <!-- Leaf side vein -->
+              <path d="M53,20 Q58,27 56,33" fill="none" stroke="rgba(255,255,255,0.24)" stroke-width="1" stroke-linecap="round"/>
+            </g>
+          </svg>
+          <span class="login-logo-name">PoliFarm</span>
+          <p class="login-logo-sub">Mobile planning for real-scale<br>polyculture raised beds.</p>
+        </div>
+        <div class="stack" style="margin-top:28px">
+          <input class="input" placeholder="Email address">
+          <input class="input" type="password" placeholder="Password">
+          <button class="btn" onclick="nav('field')">Start field setup</button>
+        </div>
+      </section>`;
+    }
+
+    function S_field() {
+      return `<section>
+        <div class="top">
+          ${stepBar(1, 4)}
+          <h1>Create your field</h1>
+          <p class="sub">Name your field to get started. Add more fields anytime.</p>
+        </div>
+        <div class="section stack">
+          <!-- Field selector tabs -->
+          ${fieldTabs()}
+          <!-- Active field name -->
+          <div class="field">
+            <label>Field name</label>
+            <input class="input" style="font-size:16px;padding:13px 14px" value="${st.fieldName}"
+              placeholder="e.g. North Garden, Main Plot…"
+              oninput="setField('fieldName',this.value)"
+              onchange="setField('fieldName',this.value)">
+          </div>
+          <button class="btn" onclick="nav('beds')">Next: Set up your bed →</button>
+        </div>
+      </section>`;
+    }
+
+    const MAIN_CROP_IDS = ['tomat','cabai','terung','jagung','padi','singkong','ubi','kedelai'];
+    function plantCount() { return Math.max(1, Math.round(st.target / crop().yield)); }
+    function setPlants(n) { st.target = clamp(num(n,1),1,99999) * crop().yield; saveField(); render(); }
+    function S_beds() {
+      const i = st.setupBed;
+      const b = st.beds[i];
+      const p = calcBed(b);
+      const mainCrops = crops.filter(c=>MAIN_CROP_IDS.includes(c.id));
+      const c = crop();
+      const plants = plantCount();
+      const yieldPerHarvest = fmt(plants * c.yield, 0);
+      const harvestNote = c.id==='cabai' ? 'Chili is harvested ~10× over 6 months — season total is much higher.'
+        : c.id==='terung' ? 'Eggplant harvested continuously over 3–4 months.'
+        : c.id==='jagung' ? 'Corn is harvested once per cycle (~3 months).'
+        : c.id==='padi' ? 'Upland rice harvested once per season (~4 months).'
+        : c.id==='singkong' ? 'Cassava is harvested once after 8–12 months.'
+        : c.id==='ubi' ? 'Sweet potato harvested once after 3–4 months.'
+        : c.id==='kedelai' ? 'Soybean harvested once per cycle (~3 months).'
+        : 'Tomato is harvested multiple times over ~4 months.';
+      return `<section>
+        <div class="top">
+          ${stepBar(2, 4)}
+          <h1>Set up your bed</h1>
+          <p class="sub">Choose your main crop, name each raised bed, and set dimensions.</p>
+        </div>
+        <div class="section stack">
+          <!-- Main crop: 4 options -->
+          <div class="panel stack">
+            <h3 style="font-size:15px">What is the main crop you want to plant?</h3>
+            <div class="grid2">
+              ${mainCrops.map(mc=>`<button class="crop-card ${mc.id===st.crop?'selected':''}" onclick="setCrop('${mc.id}')">
+                <span class="crop-visual">${mc.visual}</span>
+                <h3>${mc.common}</h3>
+                <p>pH ${fmtRange(mc.ph)}</p>
+              </button>`).join('')}
+            </div>
+            <div class="panel soft" style="padding:10px 12px">
+              <span class="chip">${c.visual} ${c.common}</span>
+              <p class="sub" style="font-size:12px;margin-top:6px">${c.special}. Spacing: ${c.spacing[0]}×${c.spacing[1]} cm</p>
+            </div>
+            <!-- Plant count input (farmer-friendly) -->
+            <div style="background:var(--mint);border:1px solid var(--line);border-radius:10px;padding:12px 14px">
+              <div class="field" style="gap:6px">
+                <label style="color:var(--leaf-2)">How many plants to grow?</label>
+                <div class="num-control">
+                  <button class="stepper" onclick="setPlants(${plants}-10)">−</button>
+                  <input class="input" inputmode="numeric" type="number" value="${plants}"
+                    onchange="setPlants(this.value)" onkeydown="if(event.key==='Enter')this.blur()">
+                  <button class="stepper" onclick="setPlants(${plants}+10)">+</button>
+                </div>
+              </div>
+              <p class="sub" style="font-size:12px;margin-top:8px">
+                → ~<strong>${yieldPerHarvest} kg</strong> per harvest · ${harvestNote}
+              </p>
+            </div>
+          </div>
+          <!-- Bed tabs -->
+          <div class="bed-tabs">
+            ${st.beds.map((bed,idx)=>`<button class="bed-tab ${idx===i?'active':''}" onclick="setBed(${idx})">${bed.name||bed.id}</button>`).join('')}
+            <button class="bed-tab" onclick="addBed()">+ Add bed</button>
+          </div>
+          <!-- Bed editor -->
+          <div class="panel stack">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px">
+              <div class="field" style="flex:1;gap:6px">
+                <label>Bed name</label>
+                <input class="input" value="${b.name||b.id}" placeholder="e.g. North Bed, Row 1…"
+                  onchange="renameBed(${i},this.value)"
+                  oninput="renameBed(${i},this.value)">
+              </div>
+              <button class="btn ghost" style="width:auto;min-height:40px;margin-top:22px" onclick="removeBed(${i})">Remove</button>
+            </div>
+            <div class="grid2">
+              ${numberControl(i,'length','Length (m)','meters',.5)}
+              ${numberControl(i,'width','Width (m)','meters',.1)}
+            </div>
+            <div class="panel ${band(p.fitness).cls}" style="padding:12px">
+              <strong>${farmerDensityText(p)}</strong>
+              <p class="sub" style="font-size:13px;margin-top:4px">${p.count} ${c.common} plants at ${p.actualX}×${p.actualY} cm — ${fmt(bedArea(b),1)} m²</p>
+            </div>
+          </div>
+          <button class="btn" onclick="nav('tutorial')">Next: How to scan →</button>
+        </div>
+      </section>`;
+    }
+
+    function S_tutorial() {
+      return `<section>
+        <div class="top">
+          ${stepBar(3, 4)}
+          <h1>Your Poli 2.0 Devices</h1>
+          <p class="sub">Two devices work together — one monitors, one maps.</p>
+        </div>
+        <div class="section stack">
+          <div class="tut-scene-inline">
+            <svg viewBox="0 0 280 310" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+              <rect width="280" height="310" fill="#edf7f1"/>
+              <rect x="0" y="200" width="280" height="43" fill="#3c1e07"/>
+              <rect x="0" y="243" width="280" height="37" fill="#5a3010"/>
+              <rect x="0" y="280" width="280" height="30" fill="#784820"/>
+              <ellipse cx="42"  cy="220" rx="9"  ry="5.5" fill="#2c1405" opacity=".8"/>
+              <ellipse cx="108" cy="230" rx="6"  ry="4"   fill="#2c1405" opacity=".7"/>
+              <ellipse cx="222" cy="226" rx="8"  ry="5"   fill="#2c1405" opacity=".8"/>
+              <ellipse cx="75"  cy="258" rx="10" ry="6"   fill="#482008" opacity=".7"/>
+              <ellipse cx="198" cy="262" rx="8"  ry="5"   fill="#482008" opacity=".7"/>
+              <ellipse cx="50"  cy="290" rx="11" ry="6.5" fill="#603010" opacity=".7"/>
+              <ellipse cx="240" cy="294" rx="9"  ry="5"   fill="#603010" opacity=".7"/>
+              <g id="device-anim2">
+                <rect x="136" y="10" width="8" height="38" rx="4" fill="#9eaab5"/>
+                <rect x="137.5" y="10" width="3" height="38" rx="1.5" fill="#c0cdd6" opacity=".6"/>
+                <rect x="112" y="48" width="56" height="50" rx="5" fill="#7f9098"/>
+                <rect x="112" y="48" width="56" height="50" rx="5" fill="none" stroke="#627080" stroke-width="1.5"/>
+                <rect x="114" y="50" width="52" height="9" rx="3" fill="#9db0bc" opacity=".45"/>
+                <text x="140" y="79" text-anchor="middle" font-family="'Arial Black',Arial,sans-serif" font-size="12" font-weight="900" fill="white" letter-spacing="2">POLI</text>
+                <rect x="117" y="85" width="22" height="8" rx="2" fill="#1c3a50"/>
+                <circle cx="167" cy="66" r="8" fill="none" stroke="#cc1f1f" stroke-width="1.5" id="btn-pulse2"/>
+                <circle cx="167" cy="66" r="5.5" fill="#cc1f1f"/>
+                <circle cx="167" cy="66" r="5.5" fill="none" stroke="#8b1010" stroke-width="1.2"/>
+                <circle cx="166" cy="65" r="2.5" fill="#f05050" opacity=".65"/>
+                <rect x="136" y="98"  width="8" height="32" rx="4" fill="#9eaab5"/>
+                <rect x="137.5" y="98" width="3" height="32" rx="1.5" fill="#c0cdd6" opacity=".6"/>
+                <rect x="121" y="130" width="38" height="33" rx="4" fill="#7f9098"/>
+                <rect x="121" y="130" width="38" height="33" rx="4" fill="none" stroke="#627080" stroke-width="1.5"/>
+                <rect x="126" y="136" width="28" height="18" rx="2" fill="#1c3a50"/>
+                <circle cx="148" cy="146" r="2.2" fill="#00cc80"/>
+                <circle cx="153" cy="146" r="2.2" fill="#0077ff" opacity=".7"/>
+                <rect x="136" y="163" width="8" height="19" rx="3" fill="#9eaab5"/>
+                <rect x="137.5" y="163" width="3" height="19" rx="1.5" fill="#c0cdd6" opacity=".6"/>
+                <rect x="132" y="182" width="4" height="12" rx="2" fill="#788898"/>
+                <rect x="144" y="182" width="4" height="12" rx="2" fill="#788898"/>
+                <polygon points="132,194 136,194 134,204" fill="#68788a"/>
+                <polygon points="144,194 148,194 146,204" fill="#68788a"/>
+              </g>
+              <rect x="0" y="198" width="280" height="20" fill="#3c1e07"/>
+              <path d="M-2,208 C6,200 16,208 24,202 C32,196 42,208 52,201 C60,196 70,208 80,201 C88,195 98,208 108,201 C116,196 126,208 136,201 C144,196 154,208 164,201 C172,196 182,208 192,201 C200,196 210,208 220,202 C228,196 238,208 248,201 C256,196 266,208 276,202 L282,208 L282,226 L-2,226 Z" fill="#48b53e"/>
+              <path d="M24,205 L21,184 L24,192 L27,182 L29,205"   fill="#5ccc48"/>
+              <path d="M62,202 L59,181 L62,190 L65,179 L68,202"   fill="#5ccc48"/>
+              <path d="M108,206 L105,184 L108,193 L111,182 L114,206" fill="#5ccc48"/>
+              <path d="M155,202 L152,181 L155,190 L158,179 L161,202" fill="#5ccc48"/>
+              <path d="M200,204 L197,183 L200,192 L203,181 L206,204" fill="#5ccc48"/>
+              <path d="M244,206 L241,184 L244,193 L247,182 L250,206" fill="#5ccc48"/>
+              <path class="arr1b" d="M196,70 L210,87 L224,70" fill="none" stroke="#0d6b50" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path class="arr2b" d="M196,93 L210,110 L224,93" fill="none" stroke="#0d6b50" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path class="arr3b" d="M196,116 L210,133 L224,116" fill="none" stroke="#0d6b50" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <text x="210" y="150" text-anchor="middle" font-family="Arial,sans-serif" font-size="8.5" font-weight="800" fill="#0a5040">INSERT INTO</text>
+              <text x="210" y="161" text-anchor="middle" font-family="Arial,sans-serif" font-size="8.5" font-weight="800" fill="#0a5040">SOIL</text>
+            </svg>
+          </div>
+          <div class="ob-steps">
+            <div class="ob-step">
+              <div class="ob-num">A</div>
+              <div class="ob-text">
+                <strong>Moisture Node — stays in the field</strong>
+                <span>Push the small ESP32 with the soil sensor into the ground near your raised bed. It reads moisture every 10 seconds and sends data automatically over WiFi.</span>
+              </div>
+            </div>
+            <div class="ob-step">
+              <div class="ob-num">B</div>
+              <div class="ob-text">
+                <strong>Field Display — carry with you</strong>
+                <span>The ESP32 with the OLED screen shows live moisture, soil conditions, and crop summary. Press the button to cycle through the three display screens.</span>
+              </div>
+            </div>
+          </div>
+          <button class="btn" onclick="nav('fieldoverview')">View field overview →</button>
+        </div>
+      </section>`;
+    }
+
+    function S_fieldoverview() {
+      const maxLen = Math.max(...st.beds.map(b=>b.length));
+      const maxWid = Math.max(...st.beds.map(b=>b.width));
+      return `<section>
+        <div class="top">
+          <h1>${st.fieldName}</h1>
+          <p class="sub">All ${st.beds.length} bed${st.beds.length!==1?'s':''} scanned. Here's your field overview.</p>
+        </div>
+        <div class="section stack">
+          <!-- Field overview visual -->
+          <div class="field-ov-wrap">
+            <div class="field-ov-label">📍 ${st.fieldName}</div>
+            <div class="field-ov-container">
+              ${st.beds.map((b,i)=>{
+                const phTone = phBandForBed(b);
+                const w = Math.round((b.width/Math.max(maxWid*1.4,b.width+0.5))*100);
+                const h = Math.round((b.length/Math.max(maxLen*1.2,b.length+1))*100);
+                return `<div class="field-ov-bed ${phTone.cls}" style="width:${w}%;padding-top:${h*0.45}%">
+                  <div class="field-ov-bed-inner">
+                    <strong>${b.name||b.id}</strong>
+                    <span>pH ${sensorState.ph !== null ? fmtPh(sensorState.ph) : fmtPh(b.ph)}</span>
+                    <span>${b.length}×${b.width}m</span>
+                  </div>
+                </div>`;
+              }).join('')}
+            </div>
+          </div>
+          <!-- Bed summary list -->
+          <div style="display:grid;gap:8px">
+            ${st.beds.map(b=>{
+              const phTone = phBandForBed(b);
+              const p = calcBed(b);
+              return `<div class="panel" style="display:flex;align-items:center;gap:12px;padding:12px 14px">
+                <div class="field-ov-dot ${phTone.cls}"></div>
+                <div style="flex:1">
+                  <strong style="font-size:14px">${b.name||b.id}</strong>
+                  <p class="sub" style="font-size:12px;margin-top:2px">${b.length}m × ${b.width}m · ${p.count} plants</p>
+                </div>
+                <div style="text-align:right">
+                  <div style="font-size:13px;font-weight:800;color:var(--ink)">pH ${sensorState.ph !== null ? fmtPh(sensorState.ph) : fmtPh(b.ph)}</div>
+                  <div class="chip ${phTone.cls}" style="font-size:10px;margin-top:3px">${phTone.label}</div>
+                </div>
+              </div>`;
+            }).join('')}
+          </div>
+          <button class="btn" onclick="nav('soil')">View soil recommendations →</button>
+        </div>
+      </section>`;
+    }
+
+    function moistureBand(moisture) {
+      if (moisture >= 45 && moisture <= 70) return {cls:'ph-good', label:'Optimal'};
+      if (moisture >= 38 && moisture <= 78) return {cls:'band-yellow', label:'Watch'};
+      if (moisture >= 28 && moisture <= 84) return {cls:'band-orange', label:'Low'};
+      return {cls:'band-red', label:'Very dry'};
+    }
+    function moistureRecommendation(b) {
+      const m = sensorState.hum_soil !== null ? sensorState.hum_soil : b.moisture;
+      const c = crop();
+      if (m < 28) return 'Critically dry — water thoroughly and cover with organic mulch for 3–5 days before planting.';
+      if (m < 38) return 'Too dry — irrigate slowly (drip preferred) and let moisture distribute over 24 hours.';
+      if (m < 44) return 'Slightly below ideal — water 1–2 days before transplanting and maintain mulch cover.';
+      if (m > 84) return 'Waterlogged — check drainage channels and wait 4–7 days to avoid root rot.';
+      if (m > 75) return 'High moisture — ensure drainage is clear and monitor for fungal disease in first 2 weeks.';
+      return `Moisture at ${m}% is ideal for ${c.common}. Maintain with drip irrigation or mulch cover.`;
+    }
+    function overallBedStatus(b) {
+      const hum = sensorState.hum_soil !== null ? sensorState.hum_soil : b.moisture;
+      const mo = moistureBand(hum);
+      const labels = {'ph-good':'Balanced','band-yellow':'Watch','band-orange':'Needs treatment','band-red':'Needs treatment'};
+      return {cls: mo.cls, label: labels[mo.cls]};
+    }
+
+    function S_soil() {
+      return `<section>
+        <div class="top">
+          <div class="step">Step 4 of 5</div>
+          <h1>Soil action</h1>
+          <p class="sub">Fix these soil conditions before planting for the best results.</p>
+        </div>
+        <div class="section stack">
+          ${(sensorState.ph === null || sensorState.temp === null) ? `
+  <div style="background:var(--yellow);border:1px solid var(--yellow-line);border-radius:var(--radius);padding:12px;font-size:13px;font-weight:750;color:#76580a;display:flex;gap:8px;align-items:flex-start">
+    <span>⚠</span>
+    <span>Enter pH and temperature in the <strong>Sensor</strong> tab first for accurate soil scoring.</span>
+  </div>` : ''}
+          ${st.beds.map((b) => {
+            const moTone = moistureBand(sensorState.hum_soil !== null ? sensorState.hum_soil : b.moisture);
+            const status = overallBedStatus(b);
+            const isBalanced = status.cls === 'ph-good';
+            return `<div class="ph-result-card ${status.cls}" style="gap:14px">
+              <div class="ph-result-head" style="align-items:center">
+                <div>
+                  <h3>${b.name || b.id}</h3>
+                  <p class="sub" style="font-size:12px;margin-top:2px">Scan result · ${b.length}m × ${b.width}m</p>
+                </div>
+                <span class="chip ${status.cls}" style="font-size:12px">${isBalanced ? '✓ Balanced' : '⚠ Needs treatment'}</span>
+              </div>
+              <!-- Moisture reading -->
+              <div style="background:rgba(255,255,255,.72);border:1px solid rgba(27,135,153,.15);border-radius:10px;padding:12px">
+                <p style="font-size:10px;font-weight:900;color:var(--muted);margin-bottom:4px;text-transform:uppercase;letter-spacing:.5px">Moisture</p>
+                <strong style="display:block;font-size:36px;font-weight:950;line-height:1;letter-spacing:-1px;color:var(--leaf-2)">${sensorState.hum_soil !== null ? sensorState.hum_soil : b.moisture}<span style="font-size:18px">%</span></strong>
+                <span class="chip ${moTone.cls}" style="font-size:10px;margin-top:6px">${moTone.label}</span>
+              </div>
+              <!-- Recommendations -->
+              <div style="display:grid;gap:8px">
+                ${moTone.cls !== 'ph-good' ? `<div class="ph-reco">
+                  <strong style="display:block;font-size:12px;color:var(--muted);margin-bottom:3px;text-transform:uppercase;letter-spacing:.4px">Moisture Action</strong>
+                  ${moistureRecommendation(b)}
+                </div>` : `<div class="ph-reco" style="background:rgba(255,255,255,.9)">
+                  <strong style="display:block;font-size:12px;color:var(--leaf-2);margin-bottom:3px;text-transform:uppercase;letter-spacing:.4px">✓ Moisture Good</strong>
+                  ${moistureRecommendation(b)}
+                </div>`}
+              </div>
+            </div>`;
+          }).join('')}
+          <button class="btn" onclick="nav('survey')">Choose polyculture planting →</button>
+        </div>
+      </section>`;
+    }
+
+    // ── PolyFarm Parameter Database ──
+    const PEST_DB = {
+      none:        { refugia:['marigold','zinnia','kenikir'], repellent:['kemangi','sereh'] },
+      aphids:      { refugia:['marigold','zinnia'], repellent:['kemangi','sereh'] },
+      caterpillar: { refugia:['marigold','zinnia','bunga_matahari','kenikir','torenia'], repellent:['sereh','kemangi'], avoid:['kubis'] },
+      fungi:       { refugia:['bunga_matahari'], repellent:['sereh','kemangi'], avoid:['kubis','selada'] },
+    };
+    const PEST_COMBO_DB = {
+      'aphids+caterpillar':        { refugia:['marigold','zinnia','bunga_matahari','kenikir'], repellent:['kemangi','sereh'] },
+      'aphids+fungi':              { refugia:['marigold','bunga_matahari'], repellent:['sereh','kemangi'], warning:'HIGH RISK — aphids spread fungal spores. Address soil drainage first.' },
+      'caterpillar+fungi':         { refugia:['bunga_matahari','zinnia','marigold'], repellent:['sereh','kemangi'] },
+      'aphids+caterpillar+fungi':  { refugia:['marigold','bunga_matahari'], repellent:['sereh','kemangi'], warning:'CRITICAL — multiple pest pressure. Soil health likely compromised.' },
+    };
+    const SEASON_DB = {
+      dry:   { avoid:['selada','kubis'], gcIntensity:'MAXIMUM', note:'Mulch heavily; increase ground cover density; plant in late afternoon' },
+      rainy: { avoid:[], gcIntensity:'MEDIUM', note:'Ensure bed drainage; harvest short-cycle crops quickly (25–35 days); increase spacing for air circulation' },
+    };
+    const IRRIGATION_DB = {
+      true:  { avoid:[], note:'All companions available. Optimize for compatibility.' },
+      false: { avoid:['selada','kubis','semanggi'], mandatory_gc:['arachis','krokot'], note:'STRICT drought-tolerant filter. Ground cover is mandatory and dense.' },
+    };
+    const CHEM_FERT_DB = {
+      false: { lccIntensity:'standard', note:'Healthy microbiome — leverage diverse planting.' },
+      true:  { lccIntensity:'MAXIMUM',  note:'MAXIMUM LCC. Polyculture effectiveness reduced by ongoing chemical use — recommend gradual reduction.', warning:'Chemical pesticides and companion planting work against each other.' },
+    };
+
+    // Returns top-2 priority category keys based on survey answers
+    // Default push: intercrop (income diversification) + herbs (pest repellent)
+    function getPriorityCats(sv) {
+      const priority = [];
+      const pests = (sv?.pests || []).filter(p => p !== 'none');
+      if (pests.includes('caterpillar')) { priority.push('refugia'); priority.push('herbs'); }
+      else if (pests.length > 0) { priority.push('herbs'); priority.push('intercrop'); }
+      if (sv?.irrigation === false && sv?.season === 'dry') { priority.length = 0; priority.push('groundcover'); priority.push('intercrop'); }
+      if (sv?.chemFert === true && !priority.includes('lcc')) priority.unshift('lcc');
+      if (priority.length < 2 && !priority.includes('herbs')) priority.push('herbs');
+      if (priority.length < 2 && !priority.includes('intercrop')) priority.push('intercrop');
+      return priority.slice(0, 2);
+    }
+
+    // Per-category skip warnings — different consequences per type
+    function catSkipWarning(catKey, sv) {
+      const pests = (sv?.pests || []).filter(p => p !== 'none');
+      const hasPest = pests.length > 0;
+      switch (catKey) {
+        case 'intercrop':
+          return 'No supplementary harvest income during the main crop cycle. Bare soil between rows increases weed pressure by ~35% and raises root-zone temperature by 5–8°C — direct stress on shallow-rooted crops.';
+        case 'refugia':
+          return hasPest
+            ? `Natural biocontrol removed while ${pests.join('/')} pressure is active. Parasitoid wasps and predatory insects won't be attracted — expect 20–30% higher pest control cost this season.`
+            : 'No beneficial insect recruitment. Without refugia flowers, parasitoid wasp and syrphid fly populations won\'t establish — preventive biocontrol is lost for the entire season.';
+        case 'groundcover':
+          return sv?.irrigation === false
+            ? 'CRITICAL without irrigation — unprotected topsoil loses up to 40% more moisture through evaporation. Soil compaction accelerates and drought stress risk on main crop roots increases significantly.'
+            : 'Exposed topsoil loses moisture faster and is vulnerable to erosion during irrigation and heavy rain. Weed germination rate increases — manual weeding labor cost rises ~25%.';
+        case 'lcc':
+          return sv?.chemFert === true
+            ? 'Soil microbiome already compromised by chemical fertilizer — skipping LCC delays biological recovery by 1–2 seasons. External nitrogen supplement of 60–150 kg/ha required as replacement.'
+            : 'No nitrogen fixation this cycle. Soil fertility depletes through crop uptake — requires 60–150 kg/ha external nitrogen supplement to maintain next-season yield. Root nodule microbiome establishment is also lost.';
+        case 'herbs':
+          return hasPest
+            ? `Aromatic volatile barrier removed while ${pests.join('/')} is present. Without citral/eugenol/gingerol disrupting pest navigation, flying pest adults (moths, whiteflies) are 25–35% more likely to target this bed.`
+            : 'No aromatic boundary — pest navigation is undisrupted. Whitefly, aphid, and moth adults can locate the crop more easily. Missing antifungal compounds (curcumin, gingerol) from herbs also reduces soil fungal resistance.';
+        default: return 'This category improves planting balance — skipping may reduce overall yield and pest resilience.';
+      }
+    }
+
+    function togglePolycatCancel(bedId, catKey) {
+      if (!st.polycatCancelled) st.polycatCancelled = {};
+      if (!st.polycatCancelled[bedId]) st.polycatCancelled[bedId] = {};
+      st.polycatCancelled[bedId][catKey] = !st.polycatCancelled[bedId][catKey];
+      render(false);
+    }
+
+    function selectedPlantCancelWarning(catKey, plantId) {
+      if (catKey === 'refugia' && plantId === 'marigold_r')
+        return 'Marigold attracts parasitic wasps that directly parasitize caterpillars, stopping them before they damage the crop. Resilient in heavy rain and continues flowering at high humidity — beneficial insects keep coming even through the wet season.';
+      if (catKey === 'herbs' && plantId === 'sereh_h')
+        return 'Lemongrass — its citral compound disrupts moth navigation, preventing them from laying eggs on the plants in the first place.';
+      return catSkipWarning(catKey, st.survey);
+    }
+
+    function togglePolycatOpen(bedId, catKey) {
+      if (!st.polycatOpen) st.polycatOpen = {};
+      if (!st.polycatOpen[bedId]) st.polycatOpen[bedId] = {};
+      st.polycatOpen[bedId][catKey] = !st.polycatOpen[bedId][catKey];
+      render(false);
+    }
+    function initPolycatOpen(bedId) {
+      if (!st.polycatOpen) st.polycatOpen = {};
+      if (!st.polycatOpen[bedId]) {
+        st.polycatOpen[bedId] = {};
+        getPriorityCats(st.survey).forEach(key => { st.polycatOpen[bedId][key] = true; });
+      }
+    }
+
+    function S_survey() {
+      const sv = st.survey || {};
+      const pests = sv.pests || [];
+      const pestOpts = [
+        {id:'aphids',    icon:'🪲', label:'Aphids'},
+        {id:'caterpillar',icon:'🐛', label:'Caterpillars'},
+        {id:'fungi',     icon:'🍄', label:'Fungus / Mold'},
+        {id:'none',      icon:'✅', label:'No pests'},
+      ];
+      const ready = sv.season && sv.irrigation !== undefined && sv.chemFert !== undefined;
+      return `<section>
+        <div class="top">
+          <div class="step">Field conditions</div>
+          <h1>Quick questionnaire</h1>
+          <p class="sub">Help us fine-tune your polyculture recommendation for each bed.</p>
+        </div>
+        <div class="section stack">
+          <!-- Season -->
+          <div class="panel stack">
+            <label style="font-size:13px;font-weight:800;color:var(--ink)">What is the current growing season?</label>
+            <div class="survey-opt-grid">
+              <button class="survey-opt ${sv.season==='dry'?'sel':''}" onclick="setSurvey('season','dry')">
+                <span class="survey-opt-icon">☀️</span><strong>Dry Season</strong><span style="font-weight:500">Low rainfall, hot days</span>
+              </button>
+              <button class="survey-opt ${sv.season==='rainy'?'sel':''}" onclick="setSurvey('season','rainy')">
+                <span class="survey-opt-icon">🌧️</span><strong>Rainy Season</strong><span style="font-weight:500">High rainfall, humid</span>
+              </button>
+            </div>
+          </div>
+          <!-- Pests -->
+          <div class="panel stack">
+            <label style="font-size:13px;font-weight:800;color:var(--ink)">Current pest conditions <span style="font-weight:500;color:var(--muted)">(select all that apply)</span></label>
+            <div class="survey-opt-grid">
+              ${pestOpts.map(p => `<button class="survey-opt ${pests.includes(p.id)?'sel':''}" onclick="togglePest('${p.id}')">
+                <span class="survey-opt-icon">${p.icon}</span><strong>${p.label}</strong>
+              </button>`).join('')}
+            </div>
+          </div>
+          <!-- Irrigation -->
+          <div class="panel stack">
+            <label style="font-size:13px;font-weight:800;color:var(--ink)">Do you have irrigation access?</label>
+            <div class="survey-opt-grid">
+              <button class="survey-opt ${sv.irrigation===true?'sel':''}" onclick="setSurvey('irrigation',true)">
+                <span class="survey-opt-icon">💧</span><strong>Yes</strong><span style="font-weight:500">Drip or manual irrigation</span>
+              </button>
+              <button class="survey-opt ${sv.irrigation===false?'sel':''}" onclick="setSurvey('irrigation',false)">
+                <span class="survey-opt-icon">🚫</span><strong>No</strong><span style="font-weight:500">Rain-fed only</span>
+              </button>
+            </div>
+          </div>
+          <!-- Chemical fertilizer -->
+          <div class="panel stack">
+            <label style="font-size:13px;font-weight:800;color:var(--ink)">Have you used chemical fertilizer before?</label>
+            <div class="survey-opt-grid">
+              <button class="survey-opt ${sv.chemFert===true?'sel':''}" onclick="setSurvey('chemFert',true)">
+                <span class="survey-opt-icon">🧪</span><strong>Yes, I have</strong><span style="font-weight:500">Previously used NPK etc.</span>
+              </button>
+              <button class="survey-opt ${sv.chemFert===false?'sel':''}" onclick="setSurvey('chemFert',false)">
+                <span class="survey-opt-icon">🌱</span><strong>Never</strong><span style="font-weight:500">Organic / no fert</span>
+              </button>
+            </div>
+          </div>
+          <button class="btn" onclick="nav('ailoading')" ${ready?'':'disabled style="opacity:.5;pointer-events:none"'}>
+            ${ready ? 'Analyze & generate recommendations →' : 'Please answer all questions above'}
+          </button>
+        </div>
+      </section>`;
+    }
+
+    function S_ailoading() {
+      const step = st.aiStep || 0;
+      const steps = [
+        'Reading soil pH and moisture data',
+        'Applying questionnaire conditions',
+        'Generating polyculture recommendations',
+      ];
+      return `<section>
+        <div class="ai-loading-wrap">
+          <div class="ai-ring-wrap">
+            <svg class="ai-ring-svg" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="50" cy="50" r="44" fill="none" stroke="var(--line)" stroke-width="5"/>
+              <circle cx="50" cy="50" r="44" fill="none" stroke="var(--leaf)" stroke-width="5"
+                stroke-dasharray="276" stroke-dashoffset="207" stroke-linecap="round"/>
+            </svg>
+            <div class="ai-ring-inner">🌱</div>
+          </div>
+          <div>
+            <h2 style="font-size:22px;font-weight:950;color:var(--ink);margin-bottom:6px">Analyzing your field…</h2>
+            <p style="font-size:13px;color:var(--muted)">Matching ${st.beds.length} bed${st.beds.length!==1?'s':''} with polyculture database</p>
+          </div>
+          <div class="ai-step-list">
+            ${steps.map((s, i) => {
+              const cls = i < step ? 'done' : i === step ? 'active' : '';
+              const badge = i < step ? '✓' : i === step ? '⟳' : String(i+1);
+              return `<div class="ai-step-row ${cls}">
+                <span class="ai-step-badge">${badge}</span>
+                <span>${s}</span>
+              </div>`;
+            }).join('')}
+          </div>
+        </div>
+      </section>`;
+    }
+
+    // ── Polyculture planting recommendation system ──
+    const POLYCAT_DEFS = [
+      {key:'intercrop',   label:'Intercrop',     symbol:'◆', color:'#2d8a3e', desc:'Fast-harvest vegetables between main rows'},
+      {key:'refugia',     label:'Refugia',        symbol:'★', color:'#d9891a', desc:'Flowers that attract beneficial insects'},
+      {key:'groundcover', label:'Ground Cover',   symbol:'▲', color:'#b040a0', desc:'Low plants to shade soil & suppress weeds'},
+      {key:'lcc',         label:'Legume Cover',   symbol:'◇', color:'#52b030', desc:'Nitrogen-fixing ground cover crops'},
+      {key:'herbs',       label:'Herbs',          symbol:'⬡', color:'#1e7ec8', desc:'Aromatic herbs to repel pests'},
+    ];
+    const POLYCAT_W = {intercrop:20, refugia:18, groundcover:14, lcc:12, herbs:14};
+
+    // 4 plants per category from research database (Tables 2–6)
+    const POLYCAT_PLANTS = {
+      intercrop: [
+        {id:'selada_ic',   name:'Lettuce',       sci:'Lactuca sativa',       visual:'🥬', ph:[6.0,7.0], temp:[15,25], note:'Shade tolerant; harvest before main canopy closes. Spacing 20×20 cm.'},
+        {id:'pakcoy_ic',   name:'Pakcoy',        sci:'Brassica rapa',         visual:'🥬', ph:[5.5,6.5], temp:[25,30], note:'Fast harvest 25–35 days; adapts well to tropical lowland. Spacing 25×30 cm.'},
+        {id:'kacangp_ic',  name:'Yardlong bean', sci:'Vigna unguiculata',     visual:'🫛', ph:[5.5,6.5], temp:[25,35], note:'Fixes nitrogen; needs trellis support. Spacing 25×75 cm.'},
+        {id:'bayam_ic',    name:'Amaranth',      sci:'Amaranthus spp.',       visual:'🥬', ph:[6.0,7.0], temp:[25,35], note:'Heat tolerant; very fast growing; high N demand. Spacing 15×15 cm.'},
+      ],
+      refugia: [
+        {id:'marigold_r',  name:'Marigold',      sci:'Tagetes erecta',        visual:'🌼', ph:[6.0,7.5], temp:[18,30], note:'Attracts parasitoid wasps that parasitize caterpillars. Keeps flowering in heavy rain and high humidity — beneficial insects keep coming through the wet season.'},
+        {id:'zinnia_r',    name:'Zinnia',         sci:'Zinnia elegans',        visual:'🌸', ph:[5.5,7.5], temp:[20,32], note:'Controls armyworm, pod borer. Invites syrphid fly, honey bee.'},
+        {id:'kenikir_r',   name:'Cosmos',         sci:'Cosmos caudatus',       visual:'🌺', ph:[5.5,7.0], temp:[22,32], note:'Controls brown planthopper, aphid. Invites Oxyopes spider predator.'},
+        {id:'sunflower_r', name:'Sunflower',      sci:'Helianthus annuus',     visual:'🌻', ph:[6.0,7.5], temp:[20,32], note:'Controls sucking pest, cutworm. Invites honey bee, predator birds.'},
+      ],
+      groundcover: [
+        {id:'arachis_gc',  name:'Arachis pintoi', sci:'Arachis pintoi',        visual:'🍀', ph:[4.5,7.0], temp:[21,28], note:'Tolerates heavy shade; adds nitrogen; extremely wide pH tolerance.'},
+        {id:'pegagan_gc',  name:'Gotu kola',      sci:'Centella asiatica',     visual:'🍀', ph:[5.5,7.0], temp:[20,30], note:'Medicinal cover plant; excellent in moist humid conditions.'},
+        {id:'krokot_gc',   name:'Purslane',       sci:'Portulaca oleracea',    visual:'🌿', ph:[5.0,8.0], temp:[25,35], note:'Edible mineral accumulator; very drought and heat tolerant.'},
+        {id:'semanggi_gc', name:'Clover',         sci:'Trifolium spp.',        visual:'☘️', ph:[6.0,7.0], temp:[15,25], note:'Fixes nitrogen; improves soil texture; prefers cooler moist conditions.'},
+      ],
+      lcc: [
+        {id:'mucuna_lcc',     name:'Mucuna bracteata',  sci:'Mucuna bracteata',        visual:'🌿', ph:[5.0,7.0], temp:[22,32], nFix:'150–200 kg/ha', note:'Highest biomass; requires seed scarification + Rhizobium inoculation.'},
+        {id:'calopo_lcc',     name:'Calopogonium',       sci:'Calopogonium mucunoides', visual:'☘️', ph:[5.0,7.0], temp:[20,30], nFix:'60–100 kg/ha',  note:'Easy pioneer crop; tolerates new or degraded land. Spacing 40×40 cm.'},
+        {id:'crotalaria_lcc', name:'Crotalaria',         sci:'Crotalaria juncea',       visual:'🌿', ph:[5.5,7.0], temp:[22,30], nFix:'120–160 kg/ha', note:'Terminate at flowering (day 60) to use as green mulch.'},
+        {id:'pueraria_lcc',   name:'Pueraria',           sci:'Pueraria javanica',       visual:'🌿', ph:[5.5,7.0], temp:[22,30], nFix:'100–150 kg/ha', note:'Good soil coverage; seed tip scarification required. Spacing 50×50 cm.'},
+      ],
+      herbs: [
+        {id:'sereh_h',  name:'Lemongrass', sci:'Cymbopogon citratus',  visual:'🌾', ph:[5.5,7.5], temp:[24,32], compound:'Citral, Geraniol',  note:'Citral compound disrupts moth navigation — prevents egg-laying before crop damage occurs. Effective throughout the season.'},
+        {id:'kemangi_h',name:'Basil',      sci:'Ocimum basilicum',     visual:'🌿', ph:[6.0,7.0], temp:[22,30], compound:'Eugenol, Linalool', note:'Controls whitefly, thrips, mosquito. Classic Solanaceae companion.'},
+        {id:'jahe_h',   name:'Ginger',     sci:'Zingiber officinale',  visual:'🫚', ph:[5.5,6.5], temp:[24,30], compound:'Gingerol',          note:'Controls cutworm, soil insect, termite. Spacing 30×40 cm.'},
+        {id:'kunyit_h', name:'Turmeric',   sci:'Curcuma longa',        visual:'🟡', ph:[5.5,7.5], temp:[24,30], compound:'Curcumin',          note:'Controls ant, storage pest, soil fungi. Spacing 30×40 cm.'},
+      ],
+    };
+
+    // Match score for a specific plant in a category against a bed's conditions
+    function polycatPlantScore(plant, catKey, b) {
+      // Moisture compatibility
+      let moistScore = 82; const mo = sensorState.hum_soil !== null ? sensorState.hum_soil : b.moisture;
+      if (catKey==='groundcover') {
+        if      (plant.id==='krokot_gc')   moistScore = mo<44?95:mo<55?84:70;
+        else if (plant.id==='semanggi_gc') moistScore = mo>=48?94:mo>=38?75:50;
+        else if (plant.id==='pegagan_gc')  moistScore = mo>=46?92:mo>=36?72:52;
+        else moistScore = 88;
+      } else if (catKey==='intercrop') {
+        if      (plant.id==='selada_ic')  moistScore = mo>=45?90:75;
+        else if (plant.id==='bayam_ic')   moistScore = mo<50?90:80;
+        else moistScore = 85;
+      } else { moistScore = mo>=40&&mo<=75?88:mo>=30?72:55; }
+      // Crop synergy
+      let syn = 80;
+      const cid = crop().id; const sol = ['tomat','cabai','terung'];
+      if (catKey==='intercrop') {
+        if (plant.id==='selada_ic'  && sol.includes(cid))    syn=96;
+        if (plant.id==='kacangp_ic' && cid==='jagung')        syn=98;
+        if (plant.id==='pakcoy_ic'  && sol.includes(cid))    syn=90;
+        if (plant.id==='bayam_ic'   && ['jagung','singkong'].includes(cid)) syn=92;
+      } else if (catKey==='refugia') {
+        if (plant.id==='marigold_r'  && sol.includes(cid))   syn=98;
+        if (plant.id==='sunflower_r' && cid==='jagung')       syn=96;
+        if (plant.id==='zinnia_r')  syn=87; if (plant.id==='kenikir_r') syn=85;
+      } else if (catKey==='herbs') {
+        if (plant.id==='kemangi_h' && sol.includes(cid))     syn=98;
+        if (plant.id==='jahe_h'    && sol.includes(cid))     syn=88;
+        if (plant.id==='sereh_h')  { const hasCat=(st.survey?.pests||[]).includes('caterpillar'); syn=hasCat?98:86; }
+        if (plant.id==='kunyit_h') syn=84;
+      } else syn=85;
+      return Math.min(99, Math.round(moistScore*0.55 + syn*0.45));
+    }
+
+    function getBestPlantId(catKey, b) {
+      let best = POLYCAT_PLANTS[catKey][0], bestS = 0;
+      POLYCAT_PLANTS[catKey].forEach(p => { const s=polycatPlantScore(p,catKey,b); if(s>bestS){bestS=s;best=p;} });
+      return best.id;
+    }
+
+    function initPolycatChoice(bedId) {
+      if (!st.polycatChoice) st.polycatChoice = {};
+      if (!st.polycatChoice[bedId]) {
+        const b = st.beds.find(b=>b.id===bedId)||st.beds[0];
+        st.polycatChoice[bedId] = {};
+        for (const cat of POLYCAT_DEFS) st.polycatChoice[bedId][cat.key] = getBestPlantId(cat.key, b);
+      }
+      return st.polycatChoice[bedId];
+    }
+
+    function selectPolycatPlant(bedId, catKey, plantId) {
+      initPolycatChoice(bedId);
+      st.polycatChoice[bedId][catKey] = plantId;
+      render(false);
+    }
+
+    function polycatOptimality(bedId) {
+      const b = st.beds.find(b=>b.id===bedId)||st.beds[0];
+      const choices = initPolycatChoice(bedId);
+      let score = 22;
+      for (const cat of POLYCAT_DEFS) {
+        const plant = POLYCAT_PLANTS[cat.key].find(p=>p.id===choices[cat.key])||POLYCAT_PLANTS[cat.key][0];
+        score += POLYCAT_W[cat.key] * polycatPlantScore(plant, cat.key, b) / 100;
+      }
+      return Math.min(99, Math.round(score));
+    }
+
+    function polycultureLayoutSVG(b) {
+      const W=280, H=108, PX=12, PY=10, bW=W-PX*2, bH=H-PY*2;
+      const items=[];
+      [.09,.24,.41,.59,.76,.91].map(r=>PX+bW*r).forEach(x=>[.2,.5,.8].map(r=>PY+bH*r).forEach(y=>{
+        items.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7" fill="#c85030" stroke="rgba(255,255,255,.75)" stroke-width="1.2"/>`);
+      }));
+      [.165,.33,.5,.67,.835].map(r=>PX+bW*r).forEach(x=>[.35,.65].map(r=>PY+bH*r).forEach(y=>{
+        items.push(`<rect x="${(x-5.5).toFixed(1)}" y="${(y-5.5).toFixed(1)}" width="11" height="11" fill="#2d8a3e" stroke="rgba(255,255,255,.7)" stroke-width="0.9" transform="rotate(45,${x.toFixed(1)},${y.toFixed(1)})"/>`);
+      }));
+      [.3,.7].map(r=>PX+bW*r).forEach(x=>[.2,.5,.8].map(r=>PY+bH*r).forEach(y=>{
+        items.push(`<text x="${x.toFixed(1)}" y="${(y+5).toFixed(1)}" text-anchor="middle" font-size="12" fill="#d98c10" font-family="Arial">★</text>`);
+      }));
+      [[.165,.2],[.835,.2],[.165,.8],[.835,.8],[.5,.2],[.5,.8]].forEach(([rx,ry])=>{
+        const x=PX+bW*rx, y=PY+bH*ry;
+        items.push(`<polygon points="${x},${y-6} ${x-5},${y+4} ${x+5},${y+4}" fill="#b040a0" stroke="rgba(255,255,255,.7)" stroke-width="0.8"/>`);
+      });
+      [[.09,.35],[.09,.65],[.91,.35],[.91,.65]].forEach(([rx,ry])=>{
+        const x=PX+bW*rx, y=PY+bH*ry;
+        items.push(`<rect x="${(x-4.5).toFixed(1)}" y="${(y-4.5).toFixed(1)}" width="9" height="9" fill="#52b030" stroke="rgba(255,255,255,.7)" stroke-width="0.8" transform="rotate(45,${x.toFixed(1)},${y.toFixed(1)})"/>`);
+      });
+      [[.09,.2],[.91,.2],[.09,.8],[.91,.8]].forEach(([rx,ry])=>{
+        const x=PX+bW*rx, y=PY+bH*ry;
+        const r=6.5, pts=Array.from({length:6},(_,i)=>{const a=(i*60-30)*Math.PI/180;return `${(x+r*Math.cos(a)).toFixed(1)},${(y+r*Math.sin(a)).toFixed(1)}`;}).join(' ');
+        items.push(`<polygon points="${pts}" fill="#1e7ec8" stroke="rgba(255,255,255,.7)" stroke-width="0.8"/>`);
+      });
+      return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" style="width:100%;display:block">
+        <rect width="${W}" height="${H}" fill="#1a3820"/>
+        <rect x="${PX}" y="${PY}" width="${bW}" height="${bH}" fill="#2e5228" rx="4" stroke="rgba(255,255,255,.22)" stroke-width="1"/>
+        ${items.join('')}
+        <text x="${W/2}" y="${H-2}" text-anchor="middle" font-size="7.5" fill="rgba(255,255,255,.55)" font-family="Arial">${b.length}m × ${b.width}m bed</text>
+      </svg>`;
+    }
+
+    function S_companion() {
+      st.beds.forEach(b => { initPolycatChoice(b.id); initPolycatOpen(b.id); });
+      const priorityCats = getPriorityCats(st.survey);
+      return `<section>
+        <div class="top">
+          <div class="step">Step 5 of 5</div>
+          <h1>Polyculture design</h1>
+          <p class="sub">For your conditions, <strong>${priorityCats.map(k=>POLYCAT_DEFS.find(d=>d.key===k)?.label).join(' + ')}</strong> is most recommended. Tap a category to expand and choose your plants.</p>
+        </div>
+        <div class="section stack">
+          ${st.beds.map(b => {
+            const choices = st.polycatChoice[b.id];
+            const openMap = st.polycatOpen[b.id] || {};
+            const status = overallBedStatus(b);
+            const pc = bedMixProsCons(b.id);
+            // Legend: only open categories with a selection
+            const legendItems = POLYCAT_DEFS.filter(cat => openMap[cat.key] && choices[cat.key]);
+            return `<div class="panel stack">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+                <div>
+                  <h2>${b.name||b.id}</h2>
+                  <p class="sub" style="font-size:12px;margin-top:2px">${crop().common} · pH ${sensorState.ph !== null ? fmtPh(sensorState.ph) : fmtPh(b.ph)} · ${sensorState.hum_soil !== null ? sensorState.hum_soil : b.moisture}% moisture</p>
+                </div>
+                <span class="chip ${status.cls}" style="font-size:11px">${status.label}</span>
+              </div>
+              <!-- Pros/cons -->
+              <div class="proscons-card">
+                <div style="font-size:11px;font-weight:900;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px">Mix assessment</div>
+                ${pc.pros.map(t=>`<div class="proscons-row"><span class="proscons-dot pro">✓</span><span>${t}</span></div>`).join('')}
+                ${pc.cons.map(t=>`<div class="proscons-row"><span class="proscons-dot con">!</span><span>${t}</span></div>`).join('')}
+              </div>
+              <!-- Accordion -->
+              <div style="display:flex;flex-direction:column;gap:8px">
+                ${POLYCAT_DEFS.map(cat => {
+                  const isPriority = priorityCats.includes(cat.key);
+                  const isOpen = !!openMap[cat.key];
+                  const isCancelled = !!(st.polycatCancelled?.[b.id]?.[cat.key]);
+                  const plants = POLYCAT_PLANTS[cat.key];
+                  const selId = choices[cat.key];
+                  const selPlant = plants.find(p=>p.id===selId)||plants[0];
+                  const bestId = getBestPlantId(cat.key, b);
+                  const selScore = polycatPlantScore(selPlant, cat.key, b);
+                  const selCls = selScore>=82?'score-high':selScore>=65?'score-mid':'score-low';
+                  const rgb = hexToRgbStr(cat.color);
+                  const cancelWarn = selectedPlantCancelWarning(cat.key, selId);
+                  const headerSubtitle = isCancelled
+                    ? `<span style="font-size:10px;color:#c04030;font-weight:700">⚠ Skipped</span>`
+                    : isOpen && selId
+                      ? `<span style="font-size:10px;color:var(--leaf-2);font-weight:700">${selPlant.visual} ${selPlant.name} selected</span>`
+                      : `<span style="font-size:10px;color:var(--muted);font-weight:500">${cat.desc}</span>`;
+                  return `<div class="cat-accordion ${isOpen||isCancelled?'open':''} ${isPriority&&!isCancelled?'is-priority':''} ${isCancelled?'is-cancelled':''}">
+                    <button class="cat-acc-header" onclick="togglePolycatOpen('${b.id}','${cat.key}')">
+                      <div style="width:30px;height:30px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:rgba(${rgb},.18);border:1px solid ${cat.color}55">
+                        <span style="color:${cat.color};font-size:14px">${cat.symbol}</span>
+                      </div>
+                      <div style="flex:1;min-width:0;text-align:left">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                          <strong style="font-size:13px;color:var(--ink)">${cat.label}</strong>
+                          ${isCancelled
+                            ? `<span class="cat-not-needed" style="border-color:var(--red-line);color:#c04030">Skipped</span>`
+                            : isPriority
+                              ? `<span class="cat-priority-badge">★ Recommended</span>`
+                              : `<span class="cat-not-needed">Not needed</span>`}
+                        </div>
+                        ${headerSubtitle}
+                      </div>
+                      ${isOpen && !isCancelled ? `<span class="plant-opt-score ${selCls}" style="flex-shrink:0">${selScore}%</span>` : ''}
+                      <span class="cat-acc-arrow">▼</span>
+                    </button>
+                    ${(isOpen || isCancelled) ? `<div class="cat-acc-body">
+                      ${isCancelled ? `
+                        <div class="cat-cancel-warn">⚠ ${cancelWarn}</div>
+                        <button class="btn-restore-cat" onclick="event.stopPropagation();togglePolycatCancel('${b.id}','${cat.key}')">↩ Restore this category</button>
+                      ` : `
+                        ${!isPriority ? `<div style="padding:10px 14px 4px;font-size:11px;color:var(--muted);background:var(--wash);line-height:1.4">
+                          <strong style="color:var(--ink)">Opsional.</strong> ${catSkipWarning(cat.key, st.survey)}
+                        </div>` : ''}
+                        <div class="plant-opts-grid" style="padding:10px;gap:8px">
+                          ${plants.map(p => {
+                            const s = polycatPlantScore(p, cat.key, b);
+                            const sCls = s>=82?'score-high':s>=65?'score-mid':'score-low';
+                            const isSel = p.id===selId;
+                            const isBest = p.id===bestId;
+                            return `<button class="plant-opt ${isSel?'selected-opt':''}" onclick="selectPolycatPlant('${b.id}','${cat.key}','${p.id}')">
+                              <div class="plant-opt-icon">${p.visual}</div>
+                              <div class="plant-opt-name">${p.name}${isBest?` <span style="color:var(--leaf-2);font-size:9px">★</span>`:''}</div>
+                              <div class="plant-opt-sci">${p.sci}</div>
+                              <span class="plant-opt-score ${sCls}">${s}%</span>
+                              ${isSel?`<div style="font-size:9px;font-weight:900;color:var(--leaf-2);margin-top:2px">✓ Dipilih</div>`:''}
+                            </button>`;
+                          }).join('')}
+                        </div>
+                        ${selId !== bestId ? `<div class="risk-warn" style="margin:0 10px 10px">⚠ ${plantRiskText(selPlant, cat.key, b)}</div>` : ''}
+                        <div style="padding:8px 12px 10px;border-top:1px solid var(--line);background:var(--wash);font-size:11px;color:var(--muted);line-height:1.4">
+                          <strong style="color:var(--leaf-2)">${selPlant.name}</strong> — ${selPlant.note||cat.desc}
+                        </div>
+                        <button class="btn-cancel-cat" onclick="event.stopPropagation();togglePolycatCancel('${b.id}','${cat.key}')">Skip this category ✕</button>
+                      `}
+                    </div>` : ''}
+                  </div>`;
+                }).join('')}
+              </div>
+              <!-- Legend -->
+              ${legendItems.length ? `<div class="legend" style="flex-wrap:wrap;gap:5px">
+                <span class="chip"><span style="color:#c85030">●</span> ${crop().common}</span>
+                ${legendItems.map(cat=>{const p=POLYCAT_PLANTS[cat.key].find(pl=>pl.id===choices[cat.key])||POLYCAT_PLANTS[cat.key][0];return `<span class="chip"><span style="color:${cat.color}">${cat.symbol}</span> ${p.name}</span>`;}).join('')}
+              </div>` : ''}
+            </div>`;
+          }).join('')}
+          ${st.beds.map(b=>`<button class="btn" onclick="st.expandedBed='${b.id}';st.tab='beds';nav('main')">View planting layout · ${b.name||b.id} →</button>`).join('')}
+        </div>
+      </section>`;
+    }
+
+    function hexToRgbStr(hex) {
+      const r=parseInt(hex.slice(1,3),16), g=parseInt(hex.slice(3,5),16), b=parseInt(hex.slice(5,7),16);
+      return `${r},${g},${b}`;
+    }
+
+    function bedSummaryHTML(b) {
+      const p = calcBed(b);
+      const compId = selectedCompanion(b);
+      const comp = companionDb[compId];
+      const placement = selectedPlacement(b);
+      const status = band(p.fitness);
+      return `<div class="bed-summary">
+        <div class="bed-summary-head">
+          <div>
+            <h3>Bed ${b.id}</h3>
+            <p>${crop().common} with ${comp.common.toLowerCase()}</p>
+          </div>
+          <span class="chip ${status.cls}">${status.label}</span>
+        </div>
+        <div class="bed-summary-grid">
+          <div class="bed-stat"><b>${fmtPlain(b.width)}m x ${fmtPlain(b.length)}m</b><span>bed size</span></div>
+          <div class="bed-stat"><b>${p.count}</b><span>${crop().common.toLowerCase()} plants</span></div>
+          <div class="bed-stat"><b>${p.actualX}x${p.actualY} cm</b><span>recommended spacing</span></div>
+          <div class="bed-stat"><b>${placementLabel(placement)}</b><span>companion placement</span></div>
+        </div>
+      </div>`;
+    }
+
+    function bedMapTileHTML(b, index = 0) {
+      const p = calcBed(b);
+      const compId = selectedCompanion(b);
+      const comp = companionDb[compId];
+      const placement = selectedPlacement(b);
+      const [mainKind, mainColor] = cropShape(st.crop);
+      const [compKind, compColor] = companionShape(compId);
+      const g = bedGeometry(b, p);
+      const reservePerimeter = placement === 'perimeter' && p.rows > 4 && p.cols > 2;
+      const dots = [];
+      const mainEvery = Math.max(1, Math.ceil((g.xs.length * g.ys.length) / 42));
+      let i = 0;
+      g.ys.forEach((yCm, r) => {
+        g.xs.forEach((xCm, c) => {
+          if (reservePerimeter && (r === 0 || r === g.ys.length - 1 || c === 0 || c === g.xs.length - 1)) return;
+          if (i++ % mainEvery !== 0) return;
+          dots.push(`<span class="bed-mini-dot" style="left:${percentPos(xCm, g.widthCm)}%;top:${percentPos(yCm, g.lengthCm)}%">${shapeHTML(mainKind, mainColor, 8)}</span>`);
+        });
+      });
+      const compPts = companionPositions(b, p, comp, placement, g);
+      const compEvery = Math.max(1, Math.ceil(compPts.length / 18));
+      compPts.forEach((pt, idx) => {
+        if (idx % compEvery !== 0) return;
+        dots.push(`<span class="bed-mini-dot" style="left:${pt.x}%;top:${pt.y}%">${shapeHTML(compKind, compColor, 10)}</span>`);
+      });
+      const status = band(p.fitness);
+      return `<button class="bed-map-tile ${st.activeBed===b.id?'active':''}" onclick="openBedPopup('${b.id}')">
+        <div class="bed-map-top">
+          <strong>Bed ${b.id}</strong>
+          <span class="chip ${status.cls}">${status.label}</span>
+        </div>
+        <div class="bed-mini-map">${dots.join('')}</div>
+        <p class="sub" style="font-size:11px;margin-top:7px">${p.count} ${crop().common} - pH ${sensorState.ph !== null ? fmtPh(sensorState.ph) : fmtPh(b.ph)}</p>
+      </button>`;
+    }
+
+    function fieldMapHTML() {
+      const [mainKind, mainColor] = cropShape(st.crop);
+      const selected = st.beds.find(b => b.id === st.activeBed) || st.beds[0];
+      const compId = selectedCompanion(selected);
+      const [compKind, compColor] = companionShape(compId);
+      const comp = companionDb[compId];
+      return `<div class="field-map">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div>
+            <h2>Planting layout</h2>
+            <p class="sub" style="font-size:12px">Tap a bed to inspect its crop plan.</p>
+          </div>
+          <span class="chip">Bed map</span>
+        </div>
+        <div class="bed-map-grid">
+          ${st.beds.map(bedMapTileHTML).join('')}
+        </div>
+        <div class="legend">
+          <span class="chip">${shapeHTML(mainKind, mainColor, 10)} ${crop().common}</span>
+          <span class="chip">${shapeHTML(compKind, compColor, 10)} ${comp.common}</span>
+          <span class="chip">${st.beds.length} ${st.beds.length === 1 ? 'raised bed' : 'raised beds'}</span>
+        </div>
+      </div>`;
+    }
+
+    function bedPopupHTML() {
+      if (!st.mapPopupBed) return '';
+      const b = st.beds.find(x => x.id === st.mapPopupBed) || st.beds[0];
+      const p = calcBed(b);
+      return `<div class="modal-backdrop" onclick="closeBedPopup()">
+        <div class="bed-modal" onclick="event.stopPropagation()">
+          <div class="modal-head">
+            <div>
+              <h2>Bed ${b.id}</h2>
+              <p class="sub">Planting layout details</p>
+            </div>
+            <button class="icon-btn" onclick="closeBedPopup()" aria-label="Close bed details">×</button>
+          </div>
+          ${bedSummaryHTML(b)}
+          ${bedActionHTML(b, p)}
+          <button class="mini-action" onclick="viewBedDetails('${b.id}')">Open full specification</button>
+        </div>
+      </div>`;
+    }
+
+    function polycatLayoutInfo(b) {
+      const choices = st.polycatChoice?.[b.id];
+      if (!choices) return null;
+      const cancelled = st.polycatCancelled?.[b.id] || {};
+      const priorityCats = getPriorityCats(st.survey);
+      return {
+        refugiaActive: priorityCats.includes('refugia') && !cancelled.refugia,
+        herbsActive:   priorityCats.includes('herbs')   && !cancelled.herbs,
+        refugiaName: (POLYCAT_PLANTS.refugia.find(p=>p.id===choices.refugia)||POLYCAT_PLANTS.refugia[0]).name,
+        herbsName:   (POLYCAT_PLANTS.herbs.find(p=>p.id===choices.herbs)||POLYCAT_PLANTS.herbs[0]).name,
+      };
+    }
+
+    function layoutHTML(b) {
+      const p = calcBed(b);
+      const g = bedGeometry(b, p);
+      const dots = [];
+      const [mainKind, mainColor] = cropShape(st.crop);
+      const info = polycatLayoutInfo(b);
+
+      if (info) {
+        // Multi-companion: Cabai interior + Marigold long edges + Lemongrass short ends
+        const mKind = 'circle',   mColor = '#f5a623', mSpacing = 45;
+        const lKind = 'triangle', lColor = '#3d8c30', lSpacing = 50;
+        const mEdgeX = Math.min(mSpacing / 2, g.widthCm * 0.10);
+        const lEndY  = Math.min(lSpacing / 2, g.lengthCm * 0.04);
+        // Cabai — interior, skip reserved edge/end rows
+        g.ys.forEach((yCm, r) => {
+          if (info.herbsActive   && (r === 0 || r === g.ys.length - 1) && p.rows > 4) return;
+          g.xs.forEach((xCm, c) => {
+            if (info.refugiaActive && (c === 0 || c === g.xs.length - 1) && p.cols > 2) return;
+            dots.push(`<span class="plant-dot shape-dot" style="left:${percentPos(xCm,g.widthCm)}%;top:${percentPos(yCm,g.lengthCm)}%" title="${crop().n}">${shapeHTML(mainKind,mainColor,13)}</span>`);
+          });
+        });
+        // Marigold — both long edges
+        if (info.refugiaActive) {
+          axisPositions(g.lengthCm, mSpacing).forEach(yCm => {
+            [mEdgeX, g.widthCm - mEdgeX].forEach(xCm =>
+              dots.push(`<span class="plant-dot shape-dot" style="left:${percentPos(xCm,g.widthCm)}%;top:${percentPos(yCm,g.lengthCm)}%" title="${info.refugiaName}">${shapeHTML(mKind,mColor,11)}</span>`)
+            );
+          });
+        }
+        // Lemongrass — both short ends
+        if (info.herbsActive) {
+          axisPositions(g.widthCm, lSpacing).forEach(xCm => {
+            [lEndY, g.lengthCm - lEndY].forEach(yCm =>
+              dots.push(`<span class="plant-dot shape-dot" style="left:${percentPos(xCm,g.widthCm)}%;top:${percentPos(yCm,g.lengthCm)}%" title="${info.herbsName}">${shapeHTML(lKind,lColor,11)}</span>`)
+            );
+          });
+        }
+        const yGuideStep = Math.max(1, Math.ceil(g.ys.length / 18));
+        const guideLines = [
+          ...g.xs.map(x => `<span class="layout-guide-line v" style="left:${percentPos(x,g.widthCm)}%"></span>`),
+          ...g.ys.filter((_,i) => i % yGuideStep === 0).map(y => `<span class="layout-guide-line h" style="top:${percentPos(y,g.lengthCm)}%"></span>`)
+        ].join('');
+        const aspectH = clamp((b.length / b.width) * 260, 260, 620);
+        const layoutW = Math.min(360, Math.max(230, b.width / b.length * aspectH));
+        return `<div class="layout-wrap">
+          <div class="scale-stage">
+            <div class="scale-left"><span>0m</span><span>${fmtPlain(b.length)}m</span></div>
+            <div class="layout" style="--layout-w:${layoutW}px;--layout-h:${aspectH}px">
+              ${guideLines}${dots.join('')}
+            </div>
+            <div class="scale-bottom"><span>0m</span><span>${fmtPlain(b.width)}m</span></div>
+          </div>
+        </div>
+        <div class="legend">
+          <span class="chip">${shapeHTML(mainKind,mainColor,10)} ${crop().n}: ${p.actualX}×${p.actualY}cm</span>
+          ${info.refugiaActive ? `<span class="chip">${shapeHTML(mKind,mColor,10)} ${info.refugiaName}: Side rows</span>` : ''}
+          ${info.herbsActive   ? `<span class="chip">${shapeHTML(lKind,lColor,10)} ${info.herbsName}: Ends</span>` : ''}
+          <span class="chip">Scale ${fmtPlain(b.width)}m×${fmtPlain(b.length)}m</span>
+        </div>`;
+      }
+
+      // Legacy single-companion mode
+      const compId = selectedCompanion(b);
+      const comp = companionDb[compId];
+      const placement = selectedPlacement(b);
+      const [compKind, compColor] = companionShape(compId);
+      const reservePerimeter = placement === 'perimeter' && p.rows > 4 && p.cols > 2;
+      g.ys.forEach((yCm, r) => {
+        g.xs.forEach((xCm, c) => {
+          if (reservePerimeter && (r === 0 || r === g.ys.length-1 || c === 0 || c === g.xs.length-1)) return;
+          dots.push(`<span class="plant-dot shape-dot" style="left:${percentPos(xCm,g.widthCm)}%;top:${percentPos(yCm,g.lengthCm)}%" title="${crop().n}">${shapeHTML(mainKind,mainColor,13)}</span>`);
+        });
+      });
+      companionPositions(b, p, comp, placement, g).forEach(({x,y}) =>
+        dots.push(`<span class="plant-dot shape-dot" style="left:${x}%;top:${y}%" title="${comp.n}">${shapeHTML(compKind,compColor,compId==='jagung_sela'?16:12)}</span>`)
+      );
+      const yGuideStep = Math.max(1, Math.ceil(g.ys.length / 18));
+      const guideLines = [
+        ...g.xs.map(x => `<span class="layout-guide-line v" style="left:${percentPos(x,g.widthCm)}%"></span>`),
+        ...g.ys.filter((_,i) => i % yGuideStep === 0).map(y => `<span class="layout-guide-line h" style="top:${percentPos(y,g.lengthCm)}%"></span>`)
+      ].join('');
+      const aspectH = clamp((b.length / b.width) * 260, 260, 620);
+      const layoutW = Math.min(360, Math.max(230, b.width / b.length * aspectH));
+      return `<div class="layout-wrap">
+        <div class="scale-stage">
+          <div class="scale-left"><span>0m</span><span>${fmtPlain(b.length)}m</span></div>
+          <div class="layout" style="--layout-w:${layoutW}px;--layout-h:${aspectH}px">
+            ${guideLines}${dots.join('')}
+          </div>
+          <div class="scale-bottom"><span>0m</span><span>${fmtPlain(b.width)}m</span></div>
+        </div>
+      </div>
+      <div class="legend">
+        <span class="chip">${shapeHTML(mainKind,mainColor,10)} ${crop().n}: ${p.actualX}x${p.actualY} cm</span>
+        <span class="chip">${shapeHTML(compKind,compColor,10)} ${comp.n}: ${placementLabel(placement)}</span>
+        <span class="chip">Scale ${fmtPlain(b.width)}m x ${fmtPlain(b.length)}m</span>
+      </div>`;
+    }
+
+    function T_dashboard() {
+      const totalYield = st.beds.reduce((a,b) => a + calcBed(b).yieldKg, 0);
+      return `<section>
+        <div class="top">
+          <div class="step">${st.fieldName}</div>
+          <h1>${crop().common} field plan</h1>
+          <p class="sub">${st.beds.length} ${st.beds.length === 1 ? 'raised bed' : 'raised beds'} planned for ${fmt(st.target)} kg target.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+  ${sensorState.hum_soil !== null ? `<span class="chip">〰️ ${sensorState.hum_soil}% moisture</span>` : `<span class="chip" style="background:var(--yellow);color:#76580a">〰️ No moisture data</span>`}
+  ${sensorState.ph !== null ? `<span class="chip">pH ${sensorState.ph.toFixed(1)}</span>` : `<span class="chip" style="background:var(--yellow);color:#76580a">pH not entered</span>`}
+  ${sensorState.temp !== null ? `<span class="chip">${sensorState.temp.toFixed(0)}°C</span>` : ''}
+</div>
+        </div>
+        <div class="section stack">
+          ${fieldTabs()}
+        </div>
+        <div class="section dashboard-grid" style="padding-top:0">
+          <div class="stack">
+            ${fieldNextStepHTML()}
+            ${st.beds.map((b, index) => {
+              const p = calcBed(b);
+              return `<button class="panel ${st.activeBed===b.id?'soft':''}" onclick="st.activeBed='${b.id}';showMain('dashboard')" style="text-align:left;width:100%">
+                <div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+                  <div><h3>Bed ${b.id}</h3><p class="sub">${p.count} plants - ${p.actualX}x${p.actualY} cm spacing</p></div>
+                  <span class="chip ${band(p.fitness).cls}">${band(p.fitness).label}</span>
+                </div>
+              </button>`;
+            }).join('')}
+          </div>
+          ${fieldMapHTML()}
+        </div>
+      </section>`;
+    }
+    function T_beds() {
+      return `<section>
+        <div class="top"><h1>Bed details</h1><p class="sub">Open a bed only when you need planting instructions.</p></div>
+        <div class="section stack">
+          ${st.beds.map(b => {
+            const p = calcBed(b);
+            const expanded = st.expandedBed === b.id;
+            return `<div class="panel stack">
+              ${bedSummaryHTML(b)}
+              <button class="mini-action" onclick="toggleBedExpanded('${b.id}')">${expanded ? 'Collapse full specification' : 'Open full specification'}</button>
+              ${expanded ? `${bedActionHTML(b, p)}${spacingGuideHTML(b)}${layoutHTML(b)}` : ''}
+            </div>`;
+          }).join('')}
+        </div>
+      </section>`;
+    }
+    function T_sensor() {
+  const hum = sensorState.hum_soil;
+  const tsAgo = sensorState.ts ? Math.round((Date.now() - sensorState.ts) / 1000) : null;
+  const mqOk = sensorState.mqttConnected;
+  return `<section>
+    <div class="top">
+      <h1>Sensor & OLED</h1>
+      <p class="sub">Live moisture from ESP32-A via MQTT. Enter pH and temperature manually. Publish crop settings to the OLED display.</p>
+    </div>
+    <div class="section stack">
+      <div class="panel" style="display:flex;align-items:center;gap:14px">
+        <div class="crop-icon" style="margin:0">〰️</div>
+        <div>
+          <h2>${hum !== null ? hum + '%' : '--'}</h2>
+          <p class="sub">Soil moisture${tsAgo !== null ? ' · updated ' + tsAgo + 's ago' : ' · waiting for ESP32-A'}</p>
+        </div>
+      </div>
+      <div class="panel stack" style="gap:10px">
+        <label style="font-size:12px;font-weight:800;color:var(--leaf-2)">SOIL pH (manual entry)</label>
+        <input class="input" type="number" min="0" max="14" step="0.1" placeholder="e.g. 6.4"
+          value="${sensorState.ph !== null ? sensorState.ph : ''}"
+          oninput="setSensorPh(this.value)">
+        ${sensorState.ph !== null ? `<span style="font-size:12px;color:var(--leaf-2);font-weight:800">pH ${sensorState.ph.toFixed(1)} saved</span>` : `<span style="font-size:12px;color:var(--muted)">Not entered yet</span>`}
+      </div>
+      <div class="panel stack" style="gap:10px">
+        <label style="font-size:12px;font-weight:800;color:var(--leaf-2)">AIR TEMPERATURE °C (manual entry)</label>
+        <input class="input" type="number" min="0" max="60" step="0.5" placeholder="e.g. 26"
+          value="${sensorState.temp !== null ? sensorState.temp : ''}"
+          oninput="setSensorTemp(this.value)">
+        ${sensorState.temp !== null ? `<span style="font-size:12px;color:var(--leaf-2);font-weight:800">${sensorState.temp.toFixed(1)} °C saved</span>` : `<span style="font-size:12px;color:var(--muted)">Not entered yet</span>`}
+      </div>
+      <div class="panel stack" style="gap:10px">
+        <label style="font-size:12px;font-weight:800;color:var(--leaf-2)">FIELD LOCATION</label>
+        ${sensorState.lat !== null
+          ? `<p class="sub" style="word-break:break-all;font-size:13px">${sensorState.lat.toFixed(5)}, ${sensorState.lon.toFixed(5)}</p>`
+          : sensorState.geoError
+          ? `<p class="sub" style="color:#8b2525;font-size:12px">${sensorState.geoError} — enter manually:</p>
+             <input class="input" type="text" placeholder="lat, lon (e.g. -6.91750, 107.61910)" oninput="setManualLocation(this.value)">`
+          : `<p class="sub">Not captured yet</p>`}
+        <button class="btn secondary" onclick="getLocation()">
+          ${sensorState.lat !== null ? '↻ Update location' : '📍 Get location from device'}
+        </button>
+      </div>
+      <div class="panel stack" style="gap:10px">
+        <label style="font-size:12px;font-weight:800;color:var(--leaf-2)">OLED FIELD DISPLAY</label>
+        <p class="sub" style="font-size:12px">Sends current crop, pH, temperature, companion, and fit score to the ESP32-B OLED display.</p>
+        <button class="btn ${mqOk ? '' : 'secondary'}" onclick="publishToOled()" ${mqOk ? '' : 'disabled'}>
+          ${mqOk ? '📡 Publish to OLED display' : 'MQTT disconnected — cannot publish'}
+        </button>
+      </div>
+    </div>
+  </section>`;
+}
+    function T_settings() {
+      return `<section>
+    <div class="top"><h1>Settings</h1><p class="sub">MQTT and device configuration. Reconnect the app after changing broker settings.</p></div>
+    <div class="section stack">
+      <div class="panel stack" style="gap:10px">
+        <label style="font-size:12px;font-weight:800;color:var(--leaf-2)">MQTT BROKER URL</label>
+        <input class="input" type="text" value="${mqttConfig.broker}"
+          onchange="mqttConfig.broker=this.value">
+        <label style="font-size:12px;font-weight:800;color:var(--leaf-2)">MOISTURE SENSOR TOPIC</label>
+        <input class="input" type="text" value="${mqttConfig.topic}"
+          onchange="mqttConfig.topic=this.value">
+      </div>
+      <button class="btn secondary" onclick="nav('field')">Edit crop and target</button>
+      <button class="btn secondary" onclick="nav('beds')">Edit raised bed sizes</button>
+      <button class="btn ghost" onclick="nav('login')">Sign out</button>
+    </div>
+  </section>`;
+    }
+
+    function render(resetScroll = true) {
+      const scr = document.getElementById('scr');
+      const navEl = document.getElementById('bottom-nav');
+      navEl.classList.toggle('show', st.screen === 'main');
+      document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.toggle('active', btn.dataset.tab === st.tab || (btn.dataset.tab === 'dashboard' && st.tab === 'bed')));
+      const screens = {login:S_login, field:S_field, beds:S_beds, tutorial:S_tutorial, fieldoverview:S_fieldoverview, soil:S_soil, survey:S_survey, ailoading:S_ailoading, companion:S_companion};
+      if (screens[st.screen]) scr.innerHTML = screens[st.screen]();
+      else {
+        const tabs = {dashboard:T_dashboard, beds:T_beds, sensor:T_sensor, settings:T_settings};
+        scr.innerHTML = (tabs[st.tab] || T_dashboard)();
+      }
+      if (st.screen === 'main' && st.mapPopupBed) scr.innerHTML += bedPopupHTML();
+      if (resetScroll) scr.scrollTop = 0;
+      const now = new Date();
+      document.getElementById('clock').textContent = `${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+    }
+
+    function setupMQTT() {
+      if (!window.mqtt) return;
+      try {
+        mqttClient = mqtt.connect(mqttConfig.broker, {
+          clientId: 'polyfarm_' + Math.random().toString(16).slice(2),
+          reconnectPeriod: 2500
+        });
+        mqttClient.on('connect', () => {
+          sensorState.mqttConnected = true;
+          document.getElementById('mqtt-dot').className = 'mqtt-dot ok';
+          document.getElementById('mqtt-txt').textContent = 'MQTT';
+          mqttClient.subscribe(mqttConfig.topic);
+        });
+        mqttClient.on('close', () => {
+          sensorState.mqttConnected = false;
+          document.getElementById('mqtt-dot').className = 'mqtt-dot err';
+        });
+        mqttClient.on('error', () => {
+          sensorState.mqttConnected = false;
+          document.getElementById('mqtt-dot').className = 'mqtt-dot err';
+        });
+        mqttClient.on('message', (topic, msg) => {
+          try {
+            const d = JSON.parse(msg.toString());
+            if (topic === mqttConfig.topic) {
+              if (d.hum_soil != null) sensorState.hum_soil = Number(d.hum_soil);
+              sensorState.ts = Date.now();
+              if (st.screen === 'main') render(false);
+            }
+          } catch(e) {}
+        });
+      } catch(e) {}
+    }
+    function setSensorPh(v) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n >= 0 && n <= 14) { sensorState.ph = n; render(false); }
+    }
+    function setSensorTemp(v) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n >= 0 && n <= 60) { sensorState.temp = n; render(false); }
+    }
+    function getLocation() {
+      if (!navigator.geolocation) { sensorState.geoError = 'Geolocation not supported'; render(false); return; }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => { sensorState.lat = pos.coords.latitude; sensorState.lon = pos.coords.longitude; sensorState.geoError = null; render(false); },
+        () => { sensorState.geoError = 'Permission denied'; render(false); }
+      );
+    }
+    function setManualLocation(v) {
+      const parts = v.split(',').map(s => parseFloat(s.trim()));
+      if (parts.length === 2 && parts.every(Number.isFinite)) {
+        sensorState.lat = parts[0]; sensorState.lon = parts[1]; sensorState.geoError = null; render(false);
+      }
+    }
+    function publishToOled() {
+      if (!mqttClient || !sensorState.mqttConnected) return;
+      const c = crop();
+      const compId = Object.keys(st.chosen).length > 0 ? st.chosen[Object.keys(st.chosen)[0]] : c.companions[0];
+      const comp = companionDb[compId] || companionDb[c.companions[0]];
+      const ps = sensorState.ph !== null ? phScore(sensorState.ph, c.ph) : 1.0;
+      const ms = sensorState.hum_soil !== null ? moistureScore(sensorState.hum_soil) : 1.0;
+      const payload = JSON.stringify({
+        crop: c.common,
+        ph: sensorState.ph,
+        temp: sensorState.temp,
+        ph_ideal: c.ph,
+        temp_ideal: c.temp,
+        companion: comp ? comp.common : '',
+        fit_score: Math.round(ps * ms * 100)
+      });
+      mqttClient.publish('polyfarm/app/settings', payload);
+    }
+
+    setInterval(() => {
+      const now = new Date();
+      document.getElementById('clock').textContent = `${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+    }, 30000);
+    setupMQTT();
+    render();
+  </script>
+
+</body>
+</html>
